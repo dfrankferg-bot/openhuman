@@ -313,3 +313,35 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .wk-strip .tile { font-size: 13px; padding: 8px; }
 .wk-strip .tile .check { width: 22px; height: 22px; font-size: 12px; }
 .ring { flex: none; }
+
+/* ---------- Motion (open-ui informed: springy checks, staggered card rise, rolling numbers) ---------- */
+:root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+@keyframes draw { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
+@keyframes growx { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.page.enter .card, .page.enter .day, .page.enter .sticky, .page.enter .trip-hero, .page.enter .home-hero > * { animation: rise 420ms var(--ease-out) both; }
+.page.enter .bar > i { transform-origin: left; animation: growx 600ms var(--ease-out) 120ms both; }
+.page.enter .spend-bars .col i, .page.enter .habit-card .mini i { transform-origin: bottom; animation: growx 500ms var(--ease-out) both; }
+.check { transition: transform 180ms var(--spring), background-color 160ms, border-color 160ms; }
+.check svg { width: 14px; height: 14px; display: block; }
+.check svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; stroke-dashoffset: 0; }
+.check.on.pop { animation: pop 320ms var(--spring); }
+.check.on.pop svg path { animation: draw 260ms var(--ease-out) 60ms both; }
+.pop:not(.check) { animation: pop 300ms var(--spring); }
+.tile, .btn, .pill, .nav, .habit-quick button, .habit-grid td.cell button, .ch-days button, .sticky, .goal-card, .rating button, .seg button, .icon-btn, .add-link { transition: transform 140ms var(--spring), background-color 140ms, box-shadow 140ms; }
+.tile:active, .pill:active, .habit-quick button:active, .habit-grid td.cell button:active, .ch-days button:active, .sticky:active, button.goal-card:active, .rating button:active, .seg button:active { transform: scale(0.97); }
+.btn:active { transform: scale(0.96) translateY(1px); }
+.nav:active { transform: translateX(2px); }
+.modal-back { animation: fade-in 160ms ease-out both; }
+.modal { animation: modal-in 320ms var(--spring) both; }
+.toast { transition: opacity 0.22s, transform 0.32s var(--spring); transform: translateX(-50%) translateY(16px); }
+.toast.show { transform: translateX(-50%) translateY(0); }
+.nav.active { transition: background-color 200ms; }
+.big.rolling { font-variant-numeric: tabular-nums; }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 65; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

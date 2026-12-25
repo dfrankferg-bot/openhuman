@@ -69,18 +69,59 @@ function go(route) {
 window.addEventListener('hashchange', () => { const r = routeFromHash(); if (r !== ui.route) { ui.route = r; render(); } });
 
 // ---------- Rendering ----------
+let lastRoute = null;
+const reducedMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 function render() {
   log('render', ui.route);
   renderSide();
   const main = document.getElementById('main');
   const page = PAGES[ui.route] || PAGES.home;
+  const entering = lastRoute !== ui.route; lastRoute = ui.route;
   main.innerHTML = `
     <div class="topbar">
       <form class="capture" data-form="capture"><span>✎</span><input id="capture-input" placeholder="Catch a thought - sort it later" autocomplete="off"></form>
       ${state.inbox.length ? `<button class="btn ghost small" data-act="go" data-route="home">Inbox ${state.inbox.length}</button>` : ''}
       <div class="topclock"><b id="side-time">${clockText(new Date())}</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
     </div>
-    ${page()}`;
+    <div class="page ${entering && !reducedMotion() ? 'enter' : ''}">${page()}</div>`;
+  if (entering && !reducedMotion()) {
+    // Staggered rise (open-ui: Eimi / Duolingo stat cards) and rolling numbers (Duolingo streak counter).
+    main.querySelectorAll('.page.enter .card, .page.enter .day, .page.enter .sticky, .page.enter .trip-hero, .page.enter .home-hero > *').forEach((el, i) => { el.style.animationDelay = `${Math.min(i, 10) * 40}ms`; });
+    main.querySelectorAll('.big').forEach(rollNumber);
+  }
+}
+function rollNumber(el) {
+  const m = el.textContent.trim().match(/^(-?)([^\d-]*)([\d,]+)(\.\d+)?(.*)$/);
+  if (!m || el.children.length) return;
+  const [, sign, prefix, whole, frac = '', suffix] = m;
+  const original = el.textContent;
+  const target = Number(whole.replace(/,/g, ''));
+  if (!Number.isFinite(target) || target === 0) return;
+  const start = performance.now(); const dur = 520 + Math.min(400, target / 10);
+  el.classList.add('rolling');
+  const step = now => {
+    const t = Math.min(1, (now - start) / dur); const e = 1 - Math.pow(1 - t, 3);
+    const v = Math.round(target * e);
+    if (t < 1) { el.textContent = `${sign}${prefix}${v.toLocaleString('en-US')}${suffix}`; requestAnimationFrame(step); }
+    else { el.textContent = original; el.classList.remove('rolling'); }
+  };
+  requestAnimationFrame(step);
+}
+function celebrate() {
+  if (reducedMotion()) return;
+  try { navigator.vibrate?.([12, 40, 18]); } catch { /* ignore */ }
+  let c = document.getElementById('confetti');
+  if (!c) { c = document.createElement('canvas'); c.id = 'confetti'; document.body.appendChild(c); }
+  c.width = innerWidth; c.height = innerHeight;
+  const ctx = c.getContext('2d'); const colors = ['#b9cfe2', '#e8ac9c', '#f3efd8', '#7a9a6b', '#3b2a1f', '#f1e3e0'];
+  const parts = Array.from({ length: 70 }, () => ({ x: c.width / 2 + (Math.random() - 0.5) * 120, y: c.height * 0.55, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 6, r: 4 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, col: colors[Math.floor(Math.random() * colors.length)] }));
+  const t0 = performance.now();
+  const tick = now => {
+    const t = (now - t0) / 1000; ctx.clearRect(0, 0, c.width, c.height);
+    for (const p of parts) { p.vy += 0.45; p.x += p.vx; p.y += p.vy; p.rot += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.max(0, 1 - t / 1.4); ctx.fillStyle = p.col; ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.6); ctx.restore(); }
+    if (t < 1.5) requestAnimationFrame(tick); else ctx.clearRect(0, 0, c.width, c.height);
+  };
+  requestAnimationFrame(tick);
 }
 function renderSide() {
   const side = document.getElementById('side');
@@ -97,7 +138,8 @@ function pageHead(title, sub, actions = '') {
 }
 function ring(p, size = 40) { const r = (size - 6) / 2; const c = 2 * Math.PI * r; return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${p >= 100 ? 'var(--good)' : 'var(--accent-ink)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c * L.clamp(p, 0, 100) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`; }
 function bar(p, over = false) { return `<div class="bar ${over ? 'over' : ''}"><i style="width:${L.clamp(p, 0, 100)}%"></i></div>`; }
-function check(on, act, data) { return `<button class="check ${on ? 'on' : ''}" data-act="${act}" ${data} aria-label="${on ? 'Done' : 'Not done'}">✓</button>`; }
+const CHECK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+function check(on, act, data) { return `<button class="check ${on ? 'on' : ''}" data-act="${act}" ${data} aria-label="${on ? 'Done' : 'Not done'}">${CHECK_SVG}</button>`; }
 const KIND_COLOR = { event: 'blue', task: 'sand', meal: 'green', bill: 'yellow', fun: 'rose' };
 
 const PAGES = {
@@ -623,12 +665,12 @@ const ACT = {
   'inbox-drop': d => { state.inbox = state.inbox.filter(x => x.id !== d.id); save(); render(); },
   'habits-shift': d => { const next = L.isoDate(L.addDays(L.fromIso(ui.habitsEnd), Number(d.n))); ui.habitsEnd = next > today() ? today() : next; render(); },
   'edit-habit': d => F.habit(d.id ? byId(state.habits, d.id) : null),
-  'habit-toggle': d => { const h = byId(state.habits, d.id); if (d.date > today()) return toast("That day hasn't happened yet"); h.days = L.toggleInList(h.days, d.date); save(); render(); },
+  'habit-toggle': d => { const h = byId(state.habits, d.id); if (d.date > today()) return toast("That day hasn't happened yet"); h.days = L.toggleInList(h.days, d.date); save(); render(); if (d.date === today() && h.days.includes(d.date) && state.habits.every(x => x.days.includes(d.date))) { celebrate(); toast('Every habit ticked today'); } },
   'open-goal': d => { ui.goalId = d.id; if (ui.route !== 'goals') go('goals'); else render(); },
   'edit-goal': d => F.goal(d.id ? byId(state.goals, d.id) : null),
   'goal-drop': d => { state.goals = state.goals.filter(g => g.id !== d.id); ui.goalId = null; save(); render(); toast('Goal removed'); },
   'goal-add-progress': d => { const g = byId(state.goals, d.id); textPrompt('Add progress', `How much to add (${g.unit || 'units'})`, '', v => { g.current = (g.current || 0) + Number(v || 0); }, 'number'); },
-  'step-toggle': d => { const g = byId(state.goals, d.id); const s = byId(g.steps, d.sid); s.done = !s.done; save(); render(); },
+  'step-toggle': d => { const g = byId(state.goals, d.id); const s = byId(g.steps, d.sid); s.done = !s.done; save(); render(); if (s.done && L.goalProgress(g).pct === 100) { celebrate(); toast(`${g.title}: done 🎉`); } },
   'step-drop': d => { const g = byId(state.goals, d.id); g.steps = g.steps.filter(s => s.id !== d.sid); save(); render(); },
   'ch-filter': d => { ui.challengeFilter = d.id; render(); },
   'edit-challenge': d => F.challenge(d.id ? byId(state.challenges, d.id) : null),
@@ -681,11 +723,11 @@ const ACT = {
   'edit-reset-item': d => F.resetItem(d.id ? byId(state.reset.items, d.id) : null),
   'reset-toggle': d => { const i = byId(state.reset.items, d.id); i.done = !i.done; save(); render(); },
   'reset-text': d => textPrompt(d.k === 'wins' ? 'Wins this week' : 'One thing to drop', d.k === 'wins' ? 'What went well?' : 'What is not earning its place?', state.reset[d.k] || '', v => { state.reset[d.k] = v; }),
-  'reset-finish': () => openForm({ title: 'Finish this reset?', fields: [{ k: 'ok', label: 'Yes, save it to history and clear the ticks', type: 'checkbox', value: true }], saveLabel: 'Finish', onSave: o => { if (o.ok) { state.reset = L.finishReset(state.reset, today()); toast('Fresh week. Nice.'); } } }),
+  'reset-finish': () => openForm({ title: 'Finish this reset?', fields: [{ k: 'ok', label: 'Yes, save it to history and clear the ticks', type: 'checkbox', value: true }], saveLabel: 'Finish', onSave: o => { if (o.ok) { state.reset = L.finishReset(state.reset, today()); toast('Fresh week. Nice.'); celebrate(); } } }),
   'edit-bucket': d => F.bucket(d.id ? byId(state.bucket, d.id) : null),
-  'bucket-toggle': d => { const b = byId(state.bucket, d.id); b.done = !b.done; b.when = b.done ? (b.when || today()) : ''; save(); render(); },
+  'bucket-toggle': d => { const b = byId(state.bucket, d.id); b.done = !b.done; b.when = b.done ? (b.when || today()) : ''; save(); render(); if (b.done) celebrate(); },
   'edit-workout': d => F.workout(d.id ? byId(state.workouts, d.id) : null, d.date || today()),
-  'workout-toggle': d => { const w = byId(state.workouts, d.id); w.done = !w.done; save(); render(); },
+  'workout-toggle': d => { const w = byId(state.workouts, d.id); w.done = !w.done; save(); render(); const st = L.workoutWeekStats(state.workouts, L.fromIso(w.date), state.settings.workoutTarget || 3); if (w.done && st.done === st.target) { celebrate(); toast('Weekly target hit'); } },
   'edit-library': d => F.library(d.id ? byId(state.library, d.id) : null),
   'library-status': d => { const i = byId(state.library, d.id); i.status = d.v; if (d.v === 'done' && !i.finished) i.finished = today(); save(); render(); },
   'edit-learning': d => F.learning(d.id ? byId(state.learning, d.id) : null),
@@ -710,7 +752,16 @@ document.addEventListener('click', ev => {
   if (act === 'modal-close-back' && ev.target !== el) return; // a click inside the dialog, let it through
   log('act', act, el.dataset);
   ev.preventDefault();
+  const toggler = el.matches('.check, .habit-grid td.cell button, .habit-quick button, .ch-days button, .switch, .pill, .rating button');
+  const snapshot = { ...el.dataset };
   ACT[act](el.dataset, el, ev);
+  if (toggler && !reducedMotion()) {
+    try { navigator.vibrate?.(8); } catch { /* ignore */ }
+    requestAnimationFrame(() => {
+      const sel = Object.entries(snapshot).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+      const again = document.querySelector(sel); if (again) { again.classList.add('pop'); setTimeout(() => again.classList.remove('pop'), 400); }
+    });
+  }
 });
 document.addEventListener('submit', ev => {
   const form = ev.target.closest('[data-form]');
