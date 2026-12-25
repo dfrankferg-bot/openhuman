@@ -1,0 +1,11 @@
+{
+  "name": "homehub",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Home Hub: a family life planner for a wall-mounted Android tablet. Static files, no build step.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test logic.test.mjs",
+    "serve": "python3 -m http.server 8787 --bind 0.0.0.0"
+  }
+}

@@ -1,0 +1,297 @@
+// Pure helpers for the Home Hub planner. No DOM, no storage: runs in the browser and in node tests.
+
+export const DAY_MS = 86400000;
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Local-date ISO key, e.g. 2026-12-25. Never uses UTC so a wall tablet shows the right day. */
+export function isoDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Parse an ISO key back into a local Date at midnight. */
+export function fromIso(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function addDays(d, n) {
+  const out = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  out.setDate(out.getDate() + n);
+  return out;
+}
+
+/** Monday of the week containing d. */
+export function startOfWeek(d) {
+  const day = (d.getDay() + 6) % 7; // Mon=0 … Sun=6
+  return addDays(d, -day);
+}
+
+/** Seven local Dates, Monday first. */
+export function weekDays(anchor) {
+  const start = startOfWeek(anchor);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+/** "7 - 13 December" or "28 December - 3 January". */
+export function weekLabel(anchor) {
+  const days = weekDays(anchor);
+  const a = days[0];
+  const b = days[6];
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()} - ${b.getDate()} ${MONTHS[a.getMonth()]}`;
+  return `${a.getDate()} ${MONTHS[a.getMonth()]} - ${b.getDate()} ${MONTHS[b.getMonth()]}`;
+}
+
+export function monthKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function monthLabel(key) {
+  const [y, m] = key.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${y}`;
+}
+
+export function shiftMonth(key, n) {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return monthKey(d);
+}
+
+export function daysInMonth(key) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m, 0).getDate();
+}
+
+/** Whole days from `from` (local midnight) until `to` ISO key. Negative when past. */
+export function daysUntil(toIso, from) {
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = fromIso(toIso);
+  return Math.round((b - a) / DAY_MS);
+}
+
+/** "Today", "Tomorrow", "In 5 days", "3 days ago". */
+export function relativeDays(n) {
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n === -1) return 'Yesterday';
+  if (n > 1) return `In ${n} days`;
+  return `${-n} days ago`;
+}
+
+export function money(n, currency = '$') {
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(Math.round(n * 100) / 100);
+  const [whole, frac] = abs.toFixed(2).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? `${sign}${currency}${grouped}` : `${sign}${currency}${grouped}.${frac}`;
+}
+
+export function clamp(n, lo, hi) {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+export function pct(part, whole) {
+  if (!whole) return 0;
+  return clamp(Math.round((part / whole) * 100), 0, 100);
+}
+
+export function uid(prefix = 'id') {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// ---------- Plan ----------
+
+/** Sort plan items: timed items by time first, then untimed, done items last. */
+export function sortPlanItems(items) {
+  return [...items].sort((a, b) => {
+    if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    if (a.time && b.time) return a.time.localeCompare(b.time);
+    if (a.time) return -1;
+    if (b.time) return 1;
+    return 0;
+  });
+}
+
+export function itemsOn(plan, iso) {
+  return sortPlanItems(plan.filter(i => i.date === iso));
+}
+
+// ---------- Habits ----------
+
+/** How many of the last `days` days (ending at `endIso`) the habit was ticked. */
+export function habitCount(habit, endIso, days = 30) {
+  const end = fromIso(endIso);
+  let n = 0;
+  for (let i = 0; i < days; i++) {
+    if (habit.days.includes(isoDate(addDays(end, -i)))) n++;
+  }
+  return n;
+}
+
+/** Current streak counting back from endIso (today counts if ticked, else from yesterday). */
+export function habitStreak(habit, endIso) {
+  const end = fromIso(endIso);
+  let n = 0;
+  let cursor = habit.days.includes(endIso) ? end : addDays(end, -1);
+  while (habit.days.includes(isoDate(cursor))) {
+    n++;
+    cursor = addDays(cursor, -1);
+  }
+  return n;
+}
+
+export function toggleInList(list, value) {
+  return list.includes(value) ? list.filter(v => v !== value) : [...list, value];
+}
+
+/** Window of N ISO keys ending at endIso, oldest first. */
+export function dateWindow(endIso, n) {
+  const end = fromIso(endIso);
+  return Array.from({ length: n }, (_, i) => isoDate(addDays(end, i - (n - 1))));
+}
+
+// ---------- Goals ----------
+
+export function goalProgress(goal) {
+  if (goal.kind === 'number') {
+    return { done: goal.current || 0, total: goal.target || 0, pct: pct(goal.current || 0, goal.target || 0), label: `${goal.current || 0} of ${goal.target || 0} ${goal.unit || ''}`.trim() };
+  }
+  const steps = goal.steps || [];
+  const done = steps.filter(s => s.done).length;
+  return { done, total: steps.length, pct: pct(done, steps.length), label: `${done} of ${steps.length} steps done` };
+}
+
+// ---------- Challenges ----------
+
+/** Days of the challenge from its start, as ISO keys. */
+export function challengeDays(ch) {
+  const start = fromIso(ch.start);
+  return Array.from({ length: ch.length }, (_, i) => isoDate(addDays(start, i)));
+}
+
+export function challengeProgress(ch, todayIso) {
+  const days = challengeDays(ch);
+  const elapsed = days.filter(d => d <= todayIso).length;
+  const done = days.filter(d => ch.done.includes(d)).length;
+  return { done, elapsed, total: ch.length, pct: pct(done, ch.length), active: todayIso >= ch.start && todayIso <= days[days.length - 1] };
+}
+
+/** The daily task for a given ISO day: from a per-day list if the challenge has one, else its repeating task. */
+export function challengeTaskFor(ch, iso) {
+  const idx = challengeDays(ch).indexOf(iso);
+  if (idx < 0) return null;
+  if (Array.isArray(ch.tasks) && ch.tasks.length) return ch.tasks[idx % ch.tasks.length];
+  return ch.task || ch.name;
+}
+
+// ---------- Meals ----------
+
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner'];
+
+export function mealFor(meals, iso, slot) {
+  return meals.find(m => m.date === iso && m.slot === slot) || null;
+}
+
+/** Grocery list progress. */
+export function groceryProgress(items) {
+  const got = items.filter(i => i.got).length;
+  return { got, total: items.length, pct: pct(got, items.length) };
+}
+
+// ---------- Money ----------
+
+export function monthSummary(moneyState, key) {
+  const income = (moneyState.income || []).filter(i => i.month === key);
+  const spending = (moneyState.spending || []).filter(s => s.month === key);
+  const bills = (moneyState.bills || []).filter(b => b.month === key);
+  const incomeTotal = income.reduce((a, i) => a + (i.received ? i.amount : 0), 0);
+  const incomeExpected = income.reduce((a, i) => a + i.amount, 0);
+  const spent = spending.reduce((a, s) => a + s.amount, 0);
+  const billsLeft = bills.filter(b => !b.paid).reduce((a, b) => a + b.amount, 0);
+  const left = incomeTotal - spent - billsLeft;
+  return { incomeTotal, incomeExpected, spent, billsLeft, left };
+}
+
+export function categorySpend(moneyState, key) {
+  const out = {};
+  for (const c of moneyState.categories || []) out[c.id] = { budget: c.budget, spent: 0 };
+  for (const s of (moneyState.spending || []).filter(s => s.month === key)) {
+    if (!out[s.category]) out[s.category] = { budget: 0, spent: 0 };
+    out[s.category].spent += s.amount;
+  }
+  return out;
+}
+
+/** Even daily allowance for what is left in the month. */
+export function safeToSpendToday(left, todayIso, key) {
+  if (monthKey(fromIso(todayIso)) !== key) return null;
+  const remainingDays = daysInMonth(key) - fromIso(todayIso).getDate() + 1;
+  return Math.max(0, Math.floor(left / remainingDays));
+}
+
+export function spendByMonth(moneyState, endKey, n = 6) {
+  const keys = [];
+  let k = endKey;
+  for (let i = 0; i < n; i++) { keys.unshift(k); k = shiftMonth(k, -1); }
+  return keys.map(key => ({ key, spent: (moneyState.spending || []).filter(s => s.month === key).reduce((a, s) => a + s.amount, 0) }));
+}
+
+// ---------- Travel ----------
+
+export function tripSummary(trip, todayIso) {
+  const spent = (trip.spending || []).reduce((a, s) => a + s.amount, 0);
+  const left = (trip.budget || 0) - spent;
+  const days = daysUntil(trip.start, fromIso(todayIso));
+  const nights = Math.max(0, Math.round((fromIso(trip.end) - fromIso(trip.start)) / DAY_MS));
+  const packed = (trip.packing || []).filter(p => p.packed).length;
+  const todo = (trip.todo || []).filter(t => !t.done).length;
+  return { spent, left, days, nights, packed, packTotal: (trip.packing || []).length, todo };
+}
+
+export function tripCategorySpend(trip) {
+  const out = {};
+  for (const c of trip.categories || []) out[c.id] = { budget: c.budget, spent: 0 };
+  for (const s of trip.spending || []) {
+    if (!out[s.category]) out[s.category] = { budget: 0, spent: 0 };
+    out[s.category].spent += s.amount;
+  }
+  return out;
+}
+
+// ---------- Year / life wheel ----------
+
+export const WHEEL_RATINGS = ['Hard', 'Meh', 'Okay', 'Good', 'Great'];
+export const WHEEL_WEIGHTS = ['A little', 'Quite a bit', 'A lot'];
+
+/** SVG arc path for a wheel wedge. r in px, angles in degrees from 12 o'clock clockwise. */
+export function wedgePath(cx, cy, rInner, rOuter, a0, a1) {
+  const rad = a => ((a - 90) * Math.PI) / 180;
+  const p = (r, a) => [cx + r * Math.cos(rad(a)), cy + r * Math.sin(rad(a))];
+  const [x0, y0] = p(rOuter, a0);
+  const [x1, y1] = p(rOuter, a1);
+  const [x2, y2] = p(rInner, a1);
+  const [x3, y3] = p(rInner, a0);
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${rOuter} ${rOuter} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)} A${rInner} ${rInner} 0 ${large} 0 ${x3.toFixed(2)} ${y3.toFixed(2)} Z`;
+}
+
+// ---------- Export / import ----------
+
+export const STATE_VERSION = 1;
+
+/** Validate an imported backup. Returns the state or throws a readable error. */
+export function parseBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('That file is not valid JSON.'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('That file does not look like a Home Hub backup.');
+  if (data.version !== STATE_VERSION) throw new Error(`Backup version ${data.version} is not supported by this Home Hub (wants ${STATE_VERSION}).`);
+  for (const k of ['plan', 'habits', 'goals', 'challenges', 'meals', 'grocery', 'trips']) {
+    if (!Array.isArray(data[k])) throw new Error(`Backup is missing the "${k}" list.`);
+  }
+  if (!data.money || typeof data.money !== 'object') throw new Error('Backup is missing "money".');
+  if (!data.year || typeof data.year !== 'object') throw new Error('Backup is missing "year".');
+  return data;
+}

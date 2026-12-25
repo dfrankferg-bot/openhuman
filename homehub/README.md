@@ -1,0 +1,63 @@
+# Home Hub
+
+A calm, cream-coloured family life planner built for a wall-mounted Android tablet (the ApoloSign in the hallway, or any Android tablet, iPad or laptop browser). It is a small static web app: three files of plain HTML, CSS and JavaScript, no build step, no accounts, no server. Everything is saved on the device itself.
+
+Pages: **Home** (today, habits, tonight's dinner, bills due, goals), **Plan** (week board), **Habits** (30-day tap grid), **Your year** (life wheel), **Goals** (progress cards + steps), **Challenges** (30-day style daily tasks), **Meals** (week grid + grocery list), **Money** (left to spend, budgets, bills, money in), **Travel** (countdown, trip budget, to do, packing), **Settings** (night dim, backup, restore).
+
+Design is modelled on the layout of Templates by Gabi's Life Planner (sidebar + hubs, powder-blue selection, serif headings, cream cards). All code and sample content here is original.
+
+## Run it
+
+Any static web server works. From this folder:
+
+```bash
+python3 -m http.server 8787 --bind 0.0.0.0     # then open http://<this-computer-ip>:8787/
+```
+
+or `npm run serve`. Opening `index.html` straight from the file system also works (the offline cache is skipped in that case).
+
+## Put it on the ApoloSign tablet
+
+The tablet only needs a browser and a URL. Pick one way to host the files, then set the tablet up.
+
+**1. Host the folder somewhere the tablet can reach**
+
+- *Easiest, needs nothing at home:* push this folder to GitHub Pages (Settings → Pages on the fork, folder `/homehub` on the branch). The URL becomes `https://<user>.github.io/openhuman/homehub/`.
+- *Fully local:* run `python3 -m http.server 8787 --bind 0.0.0.0` on any always-on machine at home (a Raspberry Pi, a NAS, the desktop) and use `http://<that-ip>:8787/`.
+- *No server at all:* copy the folder onto the tablet with a USB cable or a file-sharing app and open `index.html` in Chrome with a `file://` URL. Backups then matter more, because a browser data clear wipes the planner.
+
+**2. Install on the tablet**
+
+1. Open the URL in Chrome on the tablet. Tap the ⋮ menu → **Add to Home screen** (or **Install app**). Chrome uses the manifest here, so it opens full-screen in landscape with no address bar.
+2. For a proper wall display, install **Fully Kiosk Browser** from the Play Store, set the Start URL to your hub URL, and turn on *Kiosk mode*, *Keep screen on*, *Screen off at night* (or leave the hub's own night dim on) and *Reload on wifi reconnect*. The free version does everything needed; the paid Plus licence adds PIN-locked kiosk mode so guests cannot leave the app.
+3. On the tablet: **Settings → Display → Screen timeout → Never** (or 30 min) and turn auto-rotate off in landscape. Keep it plugged in.
+4. In the hub's own **Settings** page, set the greeting name and currency, and switch off the sample data with **Clear all** when you are ready to start fresh.
+
+ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 1280×800 or 1920×1200 landscape screen. The layout is tuned for 1280×800 first and scales up from there.
+
+## Data, backup, restore
+
+- Data lives in the browser's local storage on that one device (key `homehub.v1`). Nothing is sent anywhere.
+- **Settings → Copy backup** copies the whole planner as JSON text. Paste it into a note, email or file. **Paste backup** restores it on the same or another device.
+- **Clear all** empties every page but keeps the budget categories; **Load sample** brings the demo content back.
+- To debug, run `localStorage.setItem('homehub.debug','1')` in the browser console and the app logs every action with a `[homehub]` prefix.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `index.html` | Shell: sidebar, main area, modal root, toast, night overlay |
+| `styles.css` | Theme tokens and all layout |
+| `app.js` | State, storage, routing by `#hash`, page renderers, forms, actions, clock and night dim |
+| `logic.js` | Pure helpers (dates, money, habit counts, budgets, challenge progress, wheel geometry, backup validation) |
+| `seed.js` | Sample household data generated relative to today, plus an empty state |
+| `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline cache and home-screen install |
+| `logic.test.mjs` | Unit tests for `logic.js` and the seed (`npm test`, needs Node 20+) |
+
+## Tests
+
+```bash
+cd homehub && npm test
+```
+
+Browser smoke test used during development: load every page at 1280×800 in headless Chromium, tap a habit, catch a thought, add a plan item, reload, add spending, and check there are no console errors. See the repo's `scripts/debug` conventions if you want to wire that into CI.
