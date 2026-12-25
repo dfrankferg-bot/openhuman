@@ -280,3 +280,36 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
   .home-hero, .home-grid { grid-template-columns: 1fr; }
   .page-head h1 { font-size: 34px; }
 }
+
+/* ---------- Added pages ---------- */
+.topclock { margin-left: auto; text-align: right; line-height: 1.05; }
+.topclock b { font-family: var(--serif); font-weight: 400; font-size: 30px; display: block; }
+.topclock span { color: var(--ink-2); font-size: 13px; }
+.side { padding: 14px 12px; }
+.brand { padding-bottom: 10px; }
+.nav { padding: 8px 12px; font-size: 14px; min-height: 38px; }
+.side .group { padding: 12px 10px 4px; }
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.kanban .col-head { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.sticky { border-radius: 14px; padding: 16px; min-height: 150px; text-align: left; display: flex; flex-direction: column; gap: 8px; width: 100%; white-space: pre-wrap; box-shadow: var(--shadow); }
+.sticky h3 { font-size: 17px; font-weight: 500; }
+.sticky .body { color: var(--ink-2); font-size: 14px; flex: 1; }
+.sticky.yellow { background: #f6efc9; } .sticky.blue { background: #dde8f2; } .sticky.rose { background: #f3e0dc; } .sticky.green { background: #e2ead5; } .sticky.sand { background: var(--tag-sand); }
+.stars { letter-spacing: 2px; color: var(--warn); }
+.stars .off { color: var(--line); }
+.person { display: flex; flex-direction: column; gap: 8px; text-align: left; width: 100%; }
+.person .top { display: flex; align-items: center; gap: 12px; }
+.person .top .emoji { width: 48px; height: 48px; font-size: 26px; border-radius: 14px; }
+.chore-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.wk-strip .slot { background: var(--card-2); border-radius: 12px; padding: 10px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; }
+.wk-strip .slot.today { outline: 2px solid var(--accent); }
+.wk-strip .slot .wd { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; }
+.done-chip { background: var(--tag-green); color: #44583a; }
+.history { display: flex; gap: 8px; flex-wrap: wrap; }
+.history .h { background: var(--card-2); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .kanban { grid-template-columns: 1fr; } .cols-5 { grid-template-columns: repeat(3, 1fr); } }
+.wk-strip .tile { font-size: 13px; padding: 8px; }
+.wk-strip .tile .check { width: 22px; height: 22px; font-size: 12px; }
+.ring { flex: none; }

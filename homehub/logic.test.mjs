@@ -195,3 +195,111 @@ test('seed state is consistent for any date and empty state keeps the shape', ()
   assert.equal(e.money.categories.length, 8);
   assert.equal(L.parseBackup(JSON.stringify(e)).version, L.STATE_VERSION);
 });
+
+test('routine progress and step toggling per day', () => {
+  const r = { steps: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], log: { '2026-12-25': ['a', 'zombie'] } };
+  assert.deepEqual(L.routineProgress(r, '2026-12-25'), { done: 1, total: 3, pct: 33, complete: false });
+  assert.deepEqual(L.routineProgress(r, '2026-12-24'), { done: 0, total: 3, pct: 0, complete: false });
+  const log = L.toggleRoutineStep(r, '2026-12-25', 'b');
+  assert.deepEqual(log['2026-12-25'], ['a', 'zombie', 'b']);
+  const log2 = L.toggleRoutineStep({ ...r, log }, '2026-12-25', 'a');
+  assert.deepEqual(log2['2026-12-25'], ['zombie', 'b']);
+  // removing the last tick deletes the day key
+  const log3 = L.toggleRoutineStep({ steps: [{ id: 'a' }], log: { '2026-12-25': ['a'] } }, '2026-12-25', 'a');
+  assert.equal('2026-12-25' in log3, false);
+  assert.equal(L.routineProgress({ steps: [{ id: 'a' }], log: { '2026-12-25': ['a'] } }, '2026-12-25').complete, true);
+  assert.equal(L.routineProgress({ steps: [], log: {} }, '2026-12-25').complete, false);
+});
+
+test('chore status: overdue, due today, upcoming, never done', () => {
+  assert.deepEqual(L.choreStatus({ every: 7, lastDone: '2026-12-10' }, '2026-12-25'), { nextDue: '2026-12-17', daysOver: 8, state: 'overdue', label: '8 days overdue' });
+  assert.deepEqual(L.choreStatus({ every: 7, lastDone: '2026-12-18' }, '2026-12-25'), { nextDue: '2026-12-25', daysOver: 0, state: 'due', label: 'Due today' });
+  assert.equal(L.choreStatus({ every: 7, lastDone: '2026-12-24' }, '2026-12-25').state, 'ok');
+  assert.equal(L.choreStatus({ every: 7, lastDone: '2026-12-24' }, '2026-12-25').label, 'Due in 6 days');
+  assert.equal(L.choreStatus({ every: 1, lastDone: '2026-12-24' }, '2026-12-25').label, 'Due today');
+  assert.equal(L.choreStatus({ every: 2, lastDone: '2026-12-24' }, '2026-12-25').label, 'Due tomorrow');
+  assert.equal(L.choreStatus({ every: 8, lastDone: '2026-12-16' }, '2026-12-25').label, '1 day overdue');
+  assert.deepEqual(L.choreStatus({ every: 7, lastDone: null }, '2026-12-25'), { nextDue: '2026-12-25', daysOver: 0, state: 'due', label: 'Not done yet' });
+  assert.equal(L.everyLabel(7), 'Every week');
+  assert.equal(L.everyLabel(11), 'Every 11 days');
+});
+
+test('birthdays, ages and contact rhythm', () => {
+  const from = D(2026, 12, 25);
+  assert.equal(L.nextBirthday('1990-12-25', from), 0);
+  assert.equal(L.nextBirthday('12-26', from), 1);
+  assert.equal(L.nextBirthday('1990-01-01', from), 7);
+  assert.equal(L.nextBirthday('1990-12-24', from), 364);
+  assert.equal(L.nextBirthday('', from), null);
+  assert.equal(L.nextBirthday('nonsense', from), null);
+  assert.equal(L.turningAge('1990-12-25', from), 36);
+  assert.equal(L.turningAge('1990-12-24', from), 37);
+  assert.equal(L.turningAge('12-24', from), null);
+  assert.equal(L.daysSince('2026-12-20', from), 5);
+  assert.equal(L.daysSince(null, from), null);
+  assert.deepEqual(L.contactStatus({ lastContact: '2026-12-10', every: 7 }, from), { since: 15, over: 8, label: '8 days overdue' });
+  assert.equal(L.contactStatus({ lastContact: '2026-12-25', every: 7 }, from).label, 'Today');
+  assert.equal(L.contactStatus({ lastContact: '2026-12-23', every: 0 }, from).label, '2 days ago');
+  assert.equal(L.contactStatus({ lastContact: null, every: 7 }, from).label, 'No catch-up logged');
+});
+
+test('library counts, learning progress, workout week stats', () => {
+  const items = [
+    { type: 'Book', status: 'done', finished: '2026-03-01' }, { type: 'Book', status: 'done', finished: '2026-08-09' }, { type: 'Film', status: 'done', finished: '2025-12-31' },
+    { type: 'Show', status: 'now' }, { type: 'Podcast', status: 'queue' }, { type: 'Book', status: 'queue' },
+  ];
+  assert.deepEqual(L.libraryCounts(items, 2026), { finishedThisYear: 2, byType: { Book: 2 }, now: 1, queue: 2 });
+  assert.deepEqual(L.learningProgress({ done: 11, total: 30 }), { done: 11, total: 30, pct: 37 });
+  assert.deepEqual(L.learningProgress({}), { done: 0, total: 0, pct: 0 });
+  const w = [
+    { date: '2026-12-21', done: true, minutes: 50 }, { date: '2026-12-23', done: true, minutes: 40 }, { date: '2026-12-26', done: false, minutes: 45 },
+    { date: '2026-12-20', done: true, minutes: 30 }, // previous week (Sunday)
+  ];
+  assert.equal(L.workoutsInWeek(w, D(2026, 12, 25)).length, 3);
+  assert.deepEqual(L.workoutWeekStats(w, D(2026, 12, 25), 3), { planned: 3, done: 2, minutes: 90, target: 3, pct: 67 });
+  assert.equal(L.workoutWeekStats(w, D(2026, 12, 18), 3).done, 1);
+});
+
+test('reset progress and finishing a reset archives it', () => {
+  const r = { items: [{ id: 'a', done: true }, { id: 'b', done: false }], wins: 'Built the bed', drop: 'Late emails', lastReset: '2026-12-18', history: [] };
+  assert.deepEqual(L.resetProgress(r), { done: 1, total: 2, pct: 50 });
+  const next = L.finishReset(r, '2026-12-25');
+  assert.equal(next.lastReset, '2026-12-25');
+  assert.equal(next.wins, '');
+  assert.ok(next.items.every(i => !i.done));
+  assert.deepEqual(next.history[0], { date: '2026-12-25', wins: 'Built the bed', drop: 'Late emails', done: 1, total: 2 });
+  // history is capped at 26 entries
+  const big = { items: [], history: Array.from({ length: 30 }, (_, i) => ({ date: `h${i}` })) };
+  assert.equal(L.finishReset(big, '2026-12-25').history.length, 26);
+  assert.equal(L.resetProgress({}).total, 0);
+});
+
+test('normalizeState fills missing lists and parseBackup accepts an old v1 backup', () => {
+  const old = { version: 1, plan: [], habits: [], goals: [], challenges: [], meals: [], grocery: [], trips: [], money: { currency: '£' }, year: { areas: [] } };
+  const n = L.normalizeState(old);
+  for (const k of ['routines', 'projects', 'notes', 'bucket', 'workouts', 'library', 'learning', 'chores', 'people', 'inbox']) assert.deepEqual(n[k], [], k);
+  assert.deepEqual(n.money.bills, []);
+  assert.equal(n.money.currency, '£');
+  assert.deepEqual(n.reset.items, []);
+  assert.equal(n.settings.workoutTarget, 3);
+  assert.equal(n.settings.nightStart, '22:30');
+  const restored = L.parseBackup(JSON.stringify(old));
+  assert.deepEqual(restored.people, []);
+  // keeps what is there
+  const keep = L.normalizeState({ people: [{ id: 'x' }], settings: { name: 'Fergs' } });
+  assert.equal(keep.people.length, 1);
+  assert.equal(keep.settings.name, 'Fergs');
+  assert.equal(keep.settings.nightDim, true);
+});
+
+test('seed has every page populated and empty state has every list', () => {
+  const s = seedState(D(2026, 12, 25));
+  for (const k of ['routines', 'projects', 'notes', 'bucket', 'workouts', 'library', 'learning', 'chores', 'people']) assert.ok(s[k].length > 0, k);
+  assert.ok(s.reset.items.length > 0);
+  assert.ok(s.chores.some(c => L.choreStatus(c, '2026-12-25').state === 'overdue'));
+  assert.ok(s.people.some(p => L.nextBirthday(p.birthday, D(2026, 12, 25)) === 12));
+  assert.ok(s.routines[0].log[L.isoDate(L.addDays(D(2026, 12, 25), -1))].length === s.routines[0].steps.length);
+  const e = emptyState(D(2026, 12, 25));
+  for (const k of ['routines', 'projects', 'notes', 'bucket', 'workouts', 'library', 'learning', 'chores', 'people']) assert.deepEqual(e[k], [], k);
+  assert.ok(e.reset.items.length > 0 && e.reset.items.every(i => !i.done));
+});

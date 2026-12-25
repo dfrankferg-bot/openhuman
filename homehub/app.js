@@ -25,12 +25,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === L.STATE_VERSION) { log('loaded state', Object.keys(parsed)); return parsed; }
+      if (parsed && parsed.version === L.STATE_VERSION) { log('loaded state', Object.keys(parsed)); return L.normalizeState(parsed); }
       log('ignoring state with version', parsed && parsed.version);
     }
   } catch (e) { log('load failed', e); }
   const hot = window.claude?.hot?.data;
-  if (hot && hot.version === L.STATE_VERSION) return hot;
+  if (hot && hot.version === L.STATE_VERSION) return L.normalizeState(hot);
   return seedState(new Date());
 }
 function save() {
@@ -49,12 +49,12 @@ const $money = n => L.money(n, cur());
 // ---------- Navigation ----------
 const NAV = [
   { group: null, items: [['home', '⌂', 'Home']] },
-  { group: 'Productivity', items: [['plan', '▦', 'Plan'], ['habits', '↻', 'Habits']] },
-  { group: 'Vision', items: [['year', '◎', 'Your year'], ['goals', '⚑', 'Goals']] },
-  { group: 'Self-care', items: [['challenges', '☷', 'Challenges'], ['meals', '☕', 'Meals']] },
-  { group: 'Lifestyle', items: [['money', '▭', 'Money'], ['travel', '✈', 'Travel']] },
+  { group: 'Productivity', items: [['plan', '▦', 'Plan'], ['habits', '↻', 'Habits'], ['routines', '☀', 'Routines'], ['projects', '▣', 'Projects'], ['notes', '≡', 'Notes'], ['reset', '↺', 'Reset']] },
+  { group: 'Vision', items: [['year', '◎', 'Your year'], ['goals', '⚑', 'Goals'], ['bucket', '☆', 'Bucket list']] },
+  { group: 'Self-care', items: [['challenges', '☷', 'Challenges'], ['workouts', '⟟', 'Workouts'], ['meals', '☕', 'Meals']] },
+  { group: 'Lifestyle', items: [['money', '▭', 'Money'], ['library', '▤', 'Library'], ['learning', '✎', 'Learning'], ['travel', '✈', 'Travel'], ['household', '⌂', 'Household'], ['people', '☺', 'People']] },
 ];
-const ROUTES = ['home', 'plan', 'habits', 'year', 'goals', 'challenges', 'meals', 'money', 'travel', 'settings'];
+const ROUTES = ['home', 'plan', 'habits', 'routines', 'projects', 'notes', 'reset', 'year', 'goals', 'bucket', 'challenges', 'workouts', 'meals', 'money', 'library', 'learning', 'travel', 'household', 'people', 'settings'];
 
 function routeFromHash() {
   const h = (location.hash || '').replace('#', '');
@@ -78,17 +78,16 @@ function render() {
     <div class="topbar">
       <form class="capture" data-form="capture"><span>✎</span><input id="capture-input" placeholder="Catch a thought - sort it later" autocomplete="off"></form>
       ${state.inbox.length ? `<button class="btn ghost small" data-act="go" data-route="home">Inbox ${state.inbox.length}</button>` : ''}
+      <div class="topclock"><b id="side-time">${clockText(new Date())}</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
     </div>
     ${page()}`;
 }
 function renderSide() {
-  const now = new Date();
   const side = document.getElementById('side');
   side.innerHTML = `
     <div class="brand"><span class="logo">⌂</span><span>Home Hub</span></div>
     ${NAV.map(g => `${g.group ? `<div class="group">${g.group}</div>` : ''}${g.items.map(([r, ico, label]) => `<button class="nav ${ui.route === r ? 'active' : ''}" data-act="go" data-route="${r}"><span class="ico">${ico}</span>${label}</button>`).join('')}`).join('')}
     <div class="spacer"></div>
-    <div class="clock"><div class="time" id="side-time">${clockText(now)}</div><div class="date">${now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
     <button class="nav ${ui.route === 'settings' ? 'active' : ''}" data-act="go" data-route="settings"><span class="ico">⚙</span>Settings</button>`;
 }
 const clockText = d => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -96,6 +95,7 @@ const clockText = d => d.toLocaleTimeString(undefined, { hour: '2-digit', minute
 function pageHead(title, sub, actions = '') {
   return `<div class="page-head"><div><h1>${title}</h1><p>${sub}</p></div><div>${actions}</div></div>`;
 }
+function ring(p, size = 40) { const r = (size - 6) / 2; const c = 2 * Math.PI * r; return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${p >= 100 ? 'var(--good)' : 'var(--accent-ink)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c * L.clamp(p, 0, 100) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`; }
 function bar(p, over = false) { return `<div class="bar ${over ? 'over' : ''}"><i style="width:${L.clamp(p, 0, 100)}%"></i></div>`; }
 function check(on, act, data) { return `<button class="check ${on ? 'on' : ''}" data-act="${act}" ${data} aria-label="${on ? 'Done' : 'Not done'}">✓</button>`; }
 const KIND_COLOR = { event: 'blue', task: 'sand', meal: 'green', bill: 'yellow', fun: 'rose' };
@@ -129,12 +129,14 @@ const PAGES = {
         </div>
         <div class="stack">
           <div class="card"><div class="label">Habits today</div><div class="habit-quick" style="margin-top:12px">${state.habits.length ? state.habits.map(h => `<button class="${h.days.includes(t) ? 'on' : ''}" data-act="habit-toggle" data-id="${h.id}" data-date="${t}"><span class="emoji">${h.emoji || '✓'}</span><span style="flex:1">${esc(h.name)}</span><span class="muted">${L.habitStreak(h, t)}🔥</span></button>`).join('') : '<div class="empty">No habits yet</div>'}</div></div>
+          ${state.routines.length ? `<div class="card"><div class="row between"><div class="label">Routines</div><button class="btn ghost small" data-act="go" data-route="routines">Open</button></div><div class="stack" style="margin-top:12px">${state.routines.filter(r => r.when !== 'weekly').map(r => { const p = L.routineProgress(r, t); return `<button class="tile ${p.complete ? 'green' : ''}" data-act="go" data-route="routines"><span>${r.emoji || '☀'}</span><div class="title"><div class="row between"><span>${esc(r.name)}</span><span class="muted">${p.done}/${p.total}</span></div>${bar(p.pct)}</div></button>`; }).join('')}</div></div>` : ''}
           ${activeCh.length ? `<div class="card"><div class="label">Challenges today</div><div class="stack" style="margin-top:12px">${activeCh.map(c => `<div class="tile ${c.done.includes(t) ? 'done' : ''}">${check(c.done.includes(t), 'ch-toggle', `data-id="${c.id}" data-date="${t}"`)}<div class="title"><div>${esc(L.challengeTaskFor(c, t))}</div><div class="sub muted">${esc(c.name)}</div></div></div>`).join('')}</div></div>` : ''}
         </div>
         <div class="stack">
           <div class="card"><div class="row between"><div class="label">Tonight</div><button class="btn ghost small" data-act="go" data-route="meals">Meals</button></div>
             ${dinner ? `<div style="margin-top:12px;font-family:var(--serif);font-size:26px">${esc(dinner.title)}</div><div class="muted">Dinner${dinner.note ? ` · ${esc(dinner.note)}` : ''}</div>` : '<div class="empty" style="margin-top:12px">No dinner planned yet</div>'}
-            <div class="row between" style="margin-top:14px"><span class="muted">Grocery list</span><span class="chip sand">${groceries.got} of ${groceries.total}</span></div>${bar(groceries.pct)}</div>
+            <div class="row between" style="margin-top:14px"><span class="muted">Grocery list</span><span class="chip sand">${groceries.got} of ${groceries.total}</span></div>${bar(groceries.pct)}
+            ${(() => { const due = state.chores.filter(c => L.choreStatus(c, t).state !== 'ok'); return due.length ? `<button class="tile rose" style="margin-top:14px" data-act="go" data-route="household"><span>🧹</span><span class="title">${due.length} chore${due.length === 1 ? '' : 's'} due · ${esc(due.slice(0, 2).map(c => c.name).join(', '))}${due.length > 2 ? '…' : ''}</span></button>` : ''; })()}</div>
           <div class="card"><div class="row between"><div class="label">Bills coming up</div><button class="btn ghost small" data-act="go" data-route="money">Money</button></div>
             <div class="list" style="margin-top:6px">${billsSoon.length ? billsSoon.map(b => `<div class="item">${check(false, 'bill-toggle', `data-id="${b.id}"`)}<span class="emoji">${b.emoji || '🧾'}</span><div class="grow"><div>${esc(b.name)}</div><div class="sub">${L.relativeDays(L.daysUntil(b.due, now))}</div></div><b>${$money(b.amount)}</b></div>`).join('') : '<div class="empty">Nothing due in the next 10 days</div>'}</div></div>
           <div class="card"><div class="row between"><div class="label">Goals</div><button class="btn ghost small" data-act="go" data-route="goals">All</button></div>
@@ -292,6 +294,113 @@ const PAGES = {
         <div class="label" style="margin:16px 0 8px">What isn't working?</div><button class="tile" data-act="year-blocker" data-id="${sel.id}" style="min-height:80px;align-items:flex-start">${sel.blocker ? esc(sel.blocker) : '<span class="faint">Tap to note it</span>'}</button></div></div>`;
   },
 
+  // ----- Routines -----
+  routines() {
+    const t = today();
+    const groups = [['morning', 'Morning'], ['evening', 'Evening'], ['anytime', 'Any time'], ['weekly', 'Weekly']];
+    return pageHead('Routines', 'The same few steps, most days. Tick them as you go, they reset tomorrow.', `<button class="btn" data-act="edit-routine">+ New routine</button>`) +
+      (state.routines.length ? `<div class="grid cols-3">${groups.flatMap(([w, label]) => state.routines.filter(r => r.when === w).map(r => { const p = L.routineProgress(r, t); const done = L.routineDone(r, t); const streak = (() => { let n = 0; let c = L.fromIso(t); while (L.routineProgress(r, L.isoDate(c)).complete) { n++; c = L.addDays(c, -1); } return n; })(); return `<div class="card"><div class="row between"><span class="label">${label}</span><span class="chip ${p.complete ? 'green' : 'sand'}">${p.complete ? 'Done today' : `${p.done} of ${p.total}`}</span></div>
+        <div class="row" style="margin-top:10px"><span class="emoji">${r.emoji || '☀'}</span><h3 style="font-size:20px;flex:1">${esc(r.name)}</h3><button class="icon-btn" data-act="edit-routine" data-id="${r.id}">✎</button></div>${bar(p.pct)}
+        <div class="list" style="margin-top:6px">${(r.steps || []).map(st => `<div class="item ${done.includes(st.id) ? 'done' : ''}">${check(done.includes(st.id), 'routine-step', `data-id="${r.id}" data-sid="${st.id}"`)}<div class="grow"><span class="title">${esc(st.text)}</span></div></div>`).join('')}</div>
+        <form class="row" data-form="routine-step" data-id="${r.id}" style="margin-top:8px"><input name="text" placeholder="+ Add a step" style="flex:1;background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></form>
+        ${streak ? `<div class="muted" style="margin-top:10px">${streak} day${streak === 1 ? '' : 's'} in a row</div>` : ''}</div>`; })).join('')}</div>` : '<div class="empty">No routines yet. A morning one is a good start.</div>');
+  },
+
+  // ----- Projects -----
+  projects() {
+    const cols = [['active', 'Doing'], ['idea', 'Someday'], ['done', 'Done']];
+    return pageHead('Projects', 'Bigger than a task, smaller than a goal. One card each.', `<button class="btn" data-act="edit-project">+ New project</button>`) +
+      `<div class="kanban">${cols.map(([st, label]) => { const list = state.projects.filter(p => p.status === st); return `<div><div class="col-head"><span class="label">${label}</span><span class="muted">${list.length}</span></div><div class="stack">${list.map(p => { const done = p.tasks.filter(x => x.done).length; const open = p.tasks.filter(x => !x.done); return `<div class="card goal-card"><div class="row"><span class="emoji">${p.emoji || '▣'}</span><h3 style="flex:1">${esc(p.name)}</h3>${ring(L.pct(done, p.tasks.length), 34)}<button class="icon-btn" data-act="edit-project" data-id="${p.id}">✎</button></div>
+          <div class="pill-row">${p.area ? `<span class="chip outline">${esc(p.area)}</span>` : ''}${p.due ? `<span class="chip ${L.daysUntil(p.due, new Date()) < 0 && st !== 'done' ? 'rose' : ''}">${st === 'done' ? 'Finished' : L.relativeDays(L.daysUntil(p.due, new Date()))}</span>` : ''}</div>
+          ${p.note ? `<p class="muted" style="margin:0">${esc(p.note)}</p>` : ''}<div class="row between"><div style="flex:1">${bar(L.pct(done, p.tasks.length))}</div><span class="muted">${done} of ${p.tasks.length}</span></div>
+          <div class="list">${p.tasks.map(x => `<div class="item ${x.done ? 'done' : ''}" style="min-height:40px;padding:6px 0">${check(x.done, 'project-task', `data-id="${p.id}" data-sid="${x.id}"`)}<div class="grow"><span class="title">${esc(x.text)}</span></div><button class="icon-btn" data-act="project-task-drop" data-id="${p.id}" data-sid="${x.id}">✕</button></div>`).join('')}</div>
+          <form class="row" data-form="project-task" data-id="${p.id}"><input name="text" placeholder="+ Add a task" style="flex:1;background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></form>
+          <div class="row">${st !== 'done' ? `<button class="btn ghost small" data-act="project-status" data-id="${p.id}" data-v="done">Mark done</button>` : `<button class="btn ghost small" data-act="project-status" data-id="${p.id}" data-v="active">Reopen</button>`}${st === 'idea' ? `<button class="btn small" data-act="project-status" data-id="${p.id}" data-v="active">Start it</button>` : ''}${st === 'active' && open.length === 0 && p.tasks.length ? '<span class="chip green">All tasks done</span>' : ''}</div></div>`; }).join('') || '<div class="empty">Nothing here</div>'}</div></div>`; }).join('')}</div>`;
+  },
+
+  // ----- Notes -----
+  notes() {
+    const sorted = [...state.notes].sort((a, b) => (b.pinned - a.pinned) || (b.at || '').localeCompare(a.at || ''));
+    return pageHead('Notes', 'The fridge door, without the magnets. Tap a note to edit it.', `<button class="btn" data-act="edit-note">+ New note</button>`) +
+      (sorted.length ? `<div class="grid cols-4">${sorted.map(n => `<button class="sticky ${n.color || 'yellow'}" data-act="edit-note" data-id="${n.id}"><div class="row between"><h3>${esc(n.title || 'Untitled')}</h3>${n.pinned ? '<span>📌</span>' : ''}</div><div class="body">${esc(n.body || '')}</div><div class="faint" style="font-size:12px">${n.at ? L.fromIso(n.at.slice(0, 10)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</div></button>`).join('')}</div>` : '<div class="empty">No notes yet. Wifi password, the plumber’s number, gift ideas…</div>');
+  },
+
+  // ----- Reset -----
+  reset() {
+    const r = state.reset; const p = L.resetProgress(r); const t = today();
+    const groups = [...new Set(r.items.map(i => i.group || 'Reset'))];
+    const since = r.lastReset ? L.daysSince(r.lastReset, new Date()) : null;
+    return pageHead('Reset', 'Once a week: tidy the house, the admin and your head. Then start fresh.', `<button class="btn" data-act="edit-reset-item">+ Add to the list</button>`) +
+      `<div class="grid" style="grid-template-columns:2fr 1fr"><div class="card"><div class="row between"><span class="label">This week's reset</span><span class="row"><span style="width:140px">${bar(p.pct)}</span><span class="muted">${p.done} of ${p.total}</span></span></div>
+        <div class="grid cols-3" style="margin-top:12px;align-items:start">${groups.map(g => `<div><div class="label" style="margin-bottom:6px">${esc(g)}</div><div class="list">${r.items.filter(i => (i.group || 'Reset') === g).map(i => `<div class="item ${i.done ? 'done' : ''}">${check(i.done, 'reset-toggle', `data-id="${i.id}"`)}<button class="grow" data-act="edit-reset-item" data-id="${i.id}" style="text-align:left"><span class="title">${esc(i.text)}</span></button></div>`).join('')}</div></div>`).join('')}</div>
+        <div class="row" style="margin-top:18px;justify-content:space-between"><span class="muted">${since === null ? 'No reset finished yet' : since === 0 ? 'Reset finished today' : `Last reset ${since} day${since === 1 ? '' : 's'} ago`}</span><button class="btn" data-act="reset-finish">Finish this reset ↺</button></div></div>
+      <div class="stack"><div class="card"><div class="label">Wins this week</div><button class="tile" data-act="reset-text" data-k="wins" style="margin-top:10px;min-height:70px">${r.wins ? esc(r.wins) : '<span class="faint">What went well? Tap to write.</span>'}</button><div class="label" style="margin-top:14px">One thing to drop</div><button class="tile" data-act="reset-text" data-k="drop" style="margin-top:10px;min-height:70px">${r.drop ? esc(r.drop) : '<span class="faint">What is not earning its place?</span>'}</button></div>
+        <div class="card"><div class="label">Past resets</div><div class="list" style="margin-top:4px">${(r.history || []).slice(0, 6).map(h => `<div class="item"><div class="grow"><div>${L.fromIso(h.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${h.done} of ${h.total}</div>${h.wins ? `<div class="sub">🏆 ${esc(h.wins)}</div>` : ''}${h.drop ? `<div class="sub">✂️ ${esc(h.drop)}</div>` : ''}</div></div>`).join('') || '<div class="empty">Finish a reset to see it here</div>'}</div></div></div></div>`;
+  },
+
+  // ----- Bucket list -----
+  bucket() {
+    const done = state.bucket.filter(b => b.done); const open = state.bucket.filter(b => !b.done);
+    const card = b => `<div class="card goal-card"><div class="row">${check(b.done, 'bucket-toggle', `data-id="${b.id}"`)}<span class="emoji" style="width:44px;height:44px;font-size:24px">${b.emoji || '☆'}</span><button data-act="edit-bucket" data-id="${b.id}" style="flex:1;text-align:left"><h3 class="${b.done ? 'title' : ''}">${esc(b.text)}</h3></button><button class="icon-btn" data-act="edit-bucket" data-id="${b.id}">✎</button></div><div class="pill-row">${b.category ? `<span class="chip outline">${esc(b.category)}</span>` : ''}${b.done && b.when ? `<span class="chip green">Done ${L.fromIso(b.when).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span>` : ''}</div>${b.note ? `<p class="muted" style="margin:0">${esc(b.note)}</p>` : ''}</div>`;
+    return pageHead('Bucket list', `Things to do once in this life. ${done.length} of ${state.bucket.length} ticked.`, `<button class="btn" data-act="edit-bucket">+ Add a dream</button>`) +
+      `<div class="card flat" style="margin-bottom:16px;display:flex;align-items:center;gap:16px"><div class="big" style="font-size:40px">${done.length}</div><div style="flex:1"><div class="muted">of ${state.bucket.length} done</div>${bar(L.pct(done.length, state.bucket.length))}</div></div>
+      <div class="grid cols-3">${open.map(card).join('')}</div>${done.length ? `<div class="label" style="margin:22px 0 10px">Done</div><div class="grid cols-3">${done.map(card).join('')}</div>` : ''}`;
+  },
+
+  // ----- Workouts -----
+  workouts() {
+    const t = today(); const days = L.weekDays(ui.anchor); const target = state.settings.workoutTarget || 3;
+    const st = L.workoutWeekStats(state.workouts, ui.anchor, target);
+    const weeks = [3, 2, 1, 0].map(n => L.workoutWeekStats(state.workouts, L.addDays(L.startOfWeek(new Date()), -7 * n), target));
+    const types = {}; for (const w of state.workouts.filter(w => w.done)) types[w.type || 'Other'] = (types[w.type || 'Other'] || 0) + 1;
+    return pageHead('Workouts', 'Plan the week, tick what you did. Minutes add up.', `<button class="btn" data-act="edit-workout" data-date="${t}">+ Add a workout</button>`) +
+      `<div class="toolbar"><div class="nav-range"><button data-act="plan-shift" data-n="-1">‹</button><span>${L.weekLabel(ui.anchor)}</span><button data-act="plan-shift" data-n="1">›</button><button class="btn ghost small" data-act="plan-today">This week</button></div><div class="row"><span class="chip ${st.done >= target ? 'green' : 'sand'}">${st.done} of ${target} this week</span><span class="chip outline">${st.minutes} min</span></div></div>
+      <div class="card"><div class="wk-strip">${days.map(d => { const iso = L.isoDate(d); const list = state.workouts.filter(w => w.date === iso); return `<div class="slot ${iso === t ? 'today' : ''}"><div class="wd"><span>${L.WEEKDAYS[(d.getDay() + 6) % 7]}</span><span>${d.getDate()}</span></div>${list.map(w => `<div class="tile ${w.done ? 'green done' : 'blue'}" style="padding:8px 10px">${check(w.done, 'workout-toggle', `data-id="${w.id}"`)}<button class="title" data-act="edit-workout" data-id="${w.id}" style="text-align:left;font-size:14px">${esc(w.title)}<div class="sub muted" style="font-size:12px">${esc(w.type || '')}${w.minutes ? ` · ${w.minutes} min` : ''}</div></button></div>`).join('')}<button class="add-link" data-act="edit-workout" data-date="${iso}" style="padding:6px 8px;font-size:13px">+ Add</button></div>`; }).join('')}</div></div>
+      <div class="grid cols-2" style="margin-top:16px"><div class="card"><div class="label">Last four weeks</div><div class="spend-bars" style="height:120px;margin-top:12px">${weeks.map((w, i) => `<div class="col ${i === 3 ? 'now' : ''}"><i style="height:${Math.max(6, L.pct(w.done, Math.max(target, w.done)))}%"></i><b>${w.done}</b><small>${i === 3 ? 'THIS' : `${3 - i} AGO`}</small></div>`).join('')}</div><div class="muted" style="margin-top:8px">Target ${target} a week · change it in Settings</div></div>
+      <div class="card"><div class="label">What you do most</div><div class="list" style="margin-top:4px">${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="item"><div class="grow">${esc(k)}</div><span class="chip sand">${n} session${n === 1 ? '' : 's'}</span></div>`).join('') || '<div class="empty">Tick a workout to see it here</div>'}</div></div></div>`;
+  },
+
+  // ----- Library -----
+  library() {
+    const year = new Date().getFullYear(); const c = L.libraryCounts(state.library, year);
+    const stars = n => `<span class="stars">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= n ? '' : 'off'}">★</span>`).join('')}</span>`;
+    return pageHead('Library', 'Books, shows, films and podcasts: up next, in progress, finished.', `<button class="btn" data-act="edit-library">+ Add</button>`) +
+      `<div class="row" style="gap:10px;margin-bottom:14px"><span class="chip green">${c.finishedThisYear} finished in ${year}</span>${Object.entries(c.byType).map(([k, n]) => `<span class="chip outline">${n} ${esc(k.toLowerCase())}${n === 1 ? '' : 's'}</span>`).join('')}</div>
+      <div class="kanban">${L.LIBRARY_STATUS.map(([st, label]) => { const list = state.library.filter(i => i.status === st).sort((a, b) => (b.finished || '').localeCompare(a.finished || '')); return `<div><div class="col-head"><span class="label">${label}</span><span class="muted">${list.length}</span></div><div class="stack">${list.map(i => `<div class="card goal-card" style="padding:16px"><button class="row" data-act="edit-library" data-id="${i.id}" style="text-align:left;width:100%"><span class="emoji">${{ Book: '📖', Show: '📺', Film: '🎬', Podcast: '🎧', Game: '🎮' }[i.type] || '📚'}</span><div style="flex:1;min-width:0"><h3 style="font-size:16px">${esc(i.title)}</h3><div class="muted" style="font-size:13px">${esc(i.by || '')}</div></div><span class="icon-btn">✎</span></button>${i.status === 'done' ? `<div class="row between">${stars(i.rating || 0)}<span class="faint" style="font-size:12px">${i.finished ? L.fromIso(i.finished).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''}</span></div>` : i.note ? `<div class="chip sand">${esc(i.note)}</div>` : ''}${st !== 'done' ? `<div class="row"><button class="btn ghost small" data-act="library-status" data-id="${i.id}" data-v="${st === 'queue' ? 'now' : 'done'}">${st === 'queue' ? 'Start' : 'Finished ✓'}</button></div>` : ''}</div>`).join('') || '<div class="empty">Empty shelf</div>'}</div></div>`; }).join('')}</div>`;
+  },
+
+  // ----- Learning -----
+  learning() {
+    return pageHead('Learning', 'Courses, languages, skills. One lesson at a time.', `<button class="btn" data-act="edit-learning">+ Add something</button>`) +
+      (state.learning.length ? `<div class="grid cols-3">${state.learning.map(c => { const p = L.learningProgress(c); return `<div class="card goal-card"><div class="row"><span class="emoji" style="width:48px;height:48px;font-size:26px;border-radius:14px">${c.emoji || '✎'}</span><div style="flex:1"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.kind || '')}</div></div>${ring(p.pct, 40)}<button class="icon-btn" data-act="edit-learning" data-id="${c.id}">✎</button></div>
+        <div class="row" style="align-items:baseline;gap:10px"><span class="big" style="font-size:40px">${p.done}</span><span class="muted">of ${p.total} ${c.kind === 'Language' ? 'lessons' : c.kind === 'Skill' ? 'sessions' : 'lessons'}</span><span style="margin-left:auto">${p.pct}%</span></div>${bar(p.pct)}
+        ${c.next ? `<div class="tile blue"><span>▶</span><span class="title">Next: ${esc(c.next)}</span></div>` : ''}${c.note ? `<p class="muted" style="margin:0">${esc(c.note)}</p>` : ''}
+        <div class="row"><button class="btn small" data-act="learning-plus" data-id="${c.id}">+1 done</button>${p.done > 0 ? `<button class="btn ghost small" data-act="learning-minus" data-id="${c.id}">−1</button>` : ''}${p.total && p.done >= p.total ? '<span class="chip green">Complete 🎉</span>' : ''}</div></div>`; }).join('')}</div>` : '<div class="empty">Nothing on the go. Add a course or a skill.</div>');
+  },
+
+  // ----- Household -----
+  household() {
+    const t = today(); const rows = state.chores.map(c => ({ c, s: L.choreStatus(c, t) })).sort((a, b) => a.s.daysOver < b.s.daysOver ? 1 : -1);
+    const due = rows.filter(r => r.s.state !== 'ok'); const ok = rows.filter(r => r.s.state === 'ok');
+    const row = ({ c, s }) => `<div class="item">${check(false, 'chore-done', `data-id="${c.id}"`)}<span class="emoji">${c.emoji || '🧹'}</span><button class="grow" data-act="edit-chore" data-id="${c.id}" style="text-align:left"><div>${esc(c.name)}</div><div class="sub">${L.everyLabel(c.every)}${c.who ? ` · ${esc(c.who)}` : ''}${c.lastDone ? ` · last ${L.fromIso(c.lastDone).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</div></button><span class="chip ${s.state === 'overdue' ? 'rose' : s.state === 'due' ? 'yellow' : 'green'}">${s.label}</span></div>`;
+    return pageHead('Household', 'Chores and home upkeep on a rhythm. Tick the circle when it is done and the clock restarts.', `<button class="btn" data-act="edit-chore">+ Add a chore</button>`) +
+      `<div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><div class="row between"><span class="label">Due now</span><span class="chip ${due.length ? 'rose' : 'green'}">${due.length}</span></div><div class="list">${due.map(row).join('') || '<div class="empty">All caught up 🎉</div>'}</div></div>
+      <div class="card"><div class="row between"><span class="label">Coming up</span><span class="muted">${ok.length}</span></div><div class="list">${ok.sort((a, b) => a.s.nextDue.localeCompare(b.s.nextDue)).map(row).join('') || '<div class="empty">Nothing scheduled</div>'}</div></div></div>`;
+  },
+
+  // ----- People -----
+  people() {
+    const now = new Date();
+    const list = [...state.people].map(p => ({ p, bd: L.nextBirthday(p.birthday, now), ct: L.contactStatus(p, now) }));
+    const birthdays = list.filter(x => x.bd !== null && x.bd <= 60).sort((a, b) => a.bd - b.bd);
+    const overdue = list.filter(x => x.ct.over !== null && x.ct.over > 0).sort((a, b) => b.ct.over - a.ct.over);
+    return pageHead('People', 'The ones who matter. Birthdays, how long since you spoke, and what they would love.', `<button class="btn" data-act="edit-person">+ Add someone</button>`) +
+      `<div class="grid cols-2" style="margin-bottom:16px"><div class="card"><div class="label">Birthdays coming up</div><div class="list">${birthdays.map(({ p, bd }) => { const age = L.turningAge(p.birthday, now); return `<div class="item"><span class="emoji">🎂</span><div class="grow"><div>${esc(p.name)}${age ? ` turns ${age}` : ''}</div><div class="sub">${L.fromIso(L.isoDate(L.addDays(now, bd))).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${p.gifts ? ` · 🎁 ${esc(p.gifts)}` : ''}</div></div><span class="chip ${bd <= 7 ? 'rose' : 'sand'}">${L.relativeDays(bd)}</span></div>`; }).join('') || '<div class="empty">None in the next two months</div>'}</div></div>
+      <div class="card"><div class="label">Time to reach out</div><div class="list">${overdue.map(({ p, ct }) => `<div class="item"><span class="emoji">${p.emoji || '☺'}</span><div class="grow"><div>${esc(p.name)}</div><div class="sub">${ct.label} · you aimed for every ${p.every} days</div></div><button class="btn ghost small" data-act="person-contact" data-id="${p.id}">Spoke today</button></div>`).join('') || '<div class="empty">You are on top of it</div>'}</div></div></div>
+      <div class="grid cols-4">${list.map(({ p, bd, ct }) => `<div class="card person"><div class="top"><span class="emoji">${p.emoji || '☺'}</span><div style="flex:1"><h3 style="font-size:18px">${esc(p.name)}</h3><div class="muted" style="font-size:13px">${esc(p.relation || '')}${bd !== null ? ` · 🎂 ${L.relativeDays(bd).toLowerCase()}` : ''}</div></div><button class="icon-btn" data-act="edit-person" data-id="${p.id}">✎</button></div>
+        <div class="row between"><span class="muted">Last catch-up</span><span class="chip ${ct.over > 0 ? 'rose' : 'green'}">${ct.label}</span></div>${p.note ? `<p class="muted" style="margin:0;font-size:14px">${esc(p.note)}</p>` : ''}${p.gifts ? `<div class="chip yellow">🎁 ${esc(p.gifts)}</div>` : ''}<button class="btn ghost small" data-act="person-contact" data-id="${p.id}" style="align-self:flex-start">Spoke today</button></div>`).join('')}</div>`;
+  },
+
   // ----- Settings -----
   settings() {
     const s = state.settings;
@@ -299,6 +408,7 @@ const PAGES = {
     return pageHead('Settings', 'This hub lives on this tablet. Back it up now and then.') + `<div class="settings-grid">
       <div class="card"><div class="label">Household</div><div class="kv"><span>Greeting name</span><button class="btn ghost small" data-act="set-name">${esc(s.name || 'our home')}</button></div><div class="kv"><span>Currency symbol</span><button class="btn ghost small" data-act="set-currency">${esc(cur())}</button></div>
         <div class="kv"><span>Dim the screen at night<br><span class="sub muted">Shows a big clock from ${esc(s.nightStart)} to ${esc(s.nightEnd)}. Tap to wake.</span></span><button class="switch ${s.nightDim ? 'on' : ''}" data-act="toggle-night" aria-label="Night dim"></button></div><div class="kv"><span>Night hours</span><button class="btn ghost small" data-act="set-night">${esc(s.nightStart)} – ${esc(s.nightEnd)}</button></div>
+        <div class="kv"><span>Workouts a week</span><button class="btn ghost small" data-act="set-workout-target">${state.settings.workoutTarget || 3}</button></div>
         <div class="kv"><span>Full screen</span><button class="btn ghost small" data-act="fullscreen">Enter</button></div></div>
       <div class="card"><div class="label">Your data</div><div class="kv"><span>Saved on this device<br><span class="sub muted">About ${size} KB in the browser's storage</span></span><span class="chip green">Local only</span></div>
         <div class="kv"><span>Back up<br><span class="sub muted">Copies everything as text you can paste into a file or message.</span></span><button class="btn ghost small" data-act="export">Copy backup</button></div>
@@ -444,6 +554,57 @@ const F = {
       { k: 'stay', label: 'Where you are staying', value: it.stay, placeholder: 'Casa Alfama guesthouse · check in 15:00' },
     ], onSave: o => { const data = { name: o.name, emoji: o.emoji, country: o.country, budget: o.budget || 0, start: o.start, end: o.end < o.start ? o.start : o.end, out: { time: o.outTime, ref: o.outRef }, home: { time: o.homeTime, ref: o.homeRef }, stay: o.stay }; if (isNew) { const id = L.uid('t'); state.trips.push({ id, categories: [{ id: 'stay', name: 'Stay', emoji: '🛏️', budget: Math.round(data.budget * 0.4) }, { id: 'getting', name: 'Getting there', emoji: '✈️', budget: Math.round(data.budget * 0.2) }, { id: 'food', name: 'Food', emoji: '🍽️', budget: Math.round(data.budget * 0.25) }, { id: 'fun', name: 'Fun', emoji: '🎟️', budget: Math.round(data.budget * 0.15) }], spending: [], todo: [], packing: [], ...data }); ui.tripId = id; } else Object.assign(it, data); }, onDelete: isNew ? null : () => { state.trips = state.trips.filter(x => x.id !== it.id); ui.tripId = null; } });
   },
+  routine(r) {
+    const isNew = !r; const it = r || { name: '', emoji: '☀', when: 'morning' };
+    openForm({ title: isNew ? 'New routine' : 'Edit routine', fields: [{ type: 'row', fields: [{ k: 'name', label: 'Routine', value: it.name, required: true, placeholder: 'Morning routine' }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { k: 'when', label: 'When', type: 'select', value: it.when, options: [['morning', 'Morning'], ['evening', 'Evening'], ['anytime', 'Any time'], ['weekly', 'Weekly']] }, ...(isNew ? [{ k: 'stepsText', label: 'Steps, one per line', type: 'textarea', placeholder: 'Glass of water\nStretch\nLook at today' }] : [])],
+      onSave: o => { if (isNew) state.routines.push({ id: L.uid('r'), name: o.name, emoji: o.emoji, when: o.when, steps: (o.stepsText || '').split('\n').map(x => x.trim()).filter(Boolean).map(text => ({ id: L.uid('rs'), text })), log: {} }); else Object.assign(it, { name: o.name, emoji: o.emoji, when: o.when }); }, onDelete: isNew ? null : () => { state.routines = state.routines.filter(x => x.id !== it.id); } });
+  },
+  project(p) {
+    const isNew = !p; const it = p || { name: '', emoji: '▣', status: 'active', area: 'Home', due: '', note: '' };
+    openForm({ title: isNew ? 'New project' : 'Edit project', fields: [{ type: 'row', fields: [{ k: 'name', label: 'Project', value: it.name, required: true }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { type: 'row', fields: [{ k: 'status', label: 'Status', type: 'select', value: it.status, options: [['active', 'Doing'], ['idea', 'Someday'], ['done', 'Done']] }, { k: 'area', label: 'Area', type: 'select', value: it.area, options: ['Home', 'Money', 'Health', 'People', 'Work', 'Learning', 'Travel', 'Fun'] }] }, { k: 'due', label: 'Finish by (optional)', type: 'date', value: it.due }, { k: 'note', label: 'What done looks like', type: 'textarea', value: it.note }],
+      onSave: o => { if (isNew) state.projects.push({ id: L.uid('pj'), tasks: [], ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.projects = state.projects.filter(x => x.id !== it.id); } });
+  },
+  note(n) {
+    const isNew = !n; const it = n || { title: '', body: '', color: 'yellow', pinned: false };
+    openForm({ title: isNew ? 'New note' : 'Edit note', fields: [{ k: 'title', label: 'Title', value: it.title, placeholder: 'Wifi' }, { k: 'body', label: 'Note', type: 'textarea', value: it.body }, { type: 'row', fields: [{ k: 'color', label: 'Colour', type: 'select', value: it.color, options: [['yellow', 'Yellow'], ['blue', 'Blue'], ['rose', 'Rose'], ['green', 'Green'], ['sand', 'Sand']] }, { k: 'pinned', label: 'Pin to the top', type: 'checkbox', value: it.pinned }] }],
+      onSave: o => { if (isNew) state.notes.push({ id: L.uid('n'), at: today(), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.notes = state.notes.filter(x => x.id !== it.id); } });
+  },
+  resetItem(i) {
+    const isNew = !i; const it = i || { text: '', group: 'Home' };
+    openForm({ title: isNew ? 'Add to the reset' : 'Edit reset item', fields: [{ k: 'text', label: 'What', value: it.text, required: true }, { k: 'group', label: 'Group', type: 'select', value: it.group, options: [...new Set(['Home', 'Admin', 'Self', ...state.reset.items.map(x => x.group).filter(Boolean)])] }],
+      onSave: o => { if (isNew) state.reset.items.push({ id: L.uid('rt'), done: false, ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.reset.items = state.reset.items.filter(x => x.id !== it.id); } });
+  },
+  bucket(b) {
+    const isNew = !b; const it = b || { text: '', emoji: '☆', category: 'Travel', note: '', done: false, when: '' };
+    openForm({ title: isNew ? 'Add a dream' : 'Edit', fields: [{ type: 'row', fields: [{ k: 'text', label: 'What', value: it.text, required: true }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { k: 'category', label: 'Kind', type: 'select', value: it.category, options: ['Travel', 'Health', 'Food', 'People', 'Home', 'Learning', 'Adventure', 'Other'] }, { k: 'note', label: 'Notes', type: 'textarea', value: it.note }, { type: 'row', fields: [{ k: 'done', label: 'Done it', type: 'checkbox', value: it.done }, { k: 'when', label: 'When (if done)', type: 'date', value: it.when }] }],
+      onSave: o => { if (o.done && !o.when) o.when = today(); if (isNew) state.bucket.push({ id: L.uid('bk'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.bucket = state.bucket.filter(x => x.id !== it.id); } });
+  },
+  workout(w, date) {
+    const isNew = !w; const it = w || { date, title: '', type: 'Run', minutes: 30, done: false };
+    openForm({ title: isNew ? 'Add a workout' : 'Edit workout', fields: [{ k: 'title', label: 'Workout', value: it.title, required: true, placeholder: 'Easy run 5K' }, { type: 'row', fields: [{ k: 'type', label: 'Type', type: 'select', value: it.type, options: ['Run', 'Walk', 'Pilates', 'Yoga', 'Strength', 'Cycle', 'Swim', 'Class', 'Other'] }, { k: 'minutes', label: 'Minutes', type: 'number', value: it.minutes }] }, { type: 'row', fields: [{ k: 'date', label: 'Day', type: 'date', value: it.date }, { k: 'done', label: 'Done', type: 'checkbox', value: it.done }] }],
+      onSave: o => { if (isNew) state.workouts.push({ id: L.uid('w'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.workouts = state.workouts.filter(x => x.id !== it.id); } });
+  },
+  library(i) {
+    const isNew = !i; const it = i || { title: '', by: '', type: 'Book', status: 'queue', rating: 0, finished: '', note: '' };
+    openForm({ title: isNew ? 'Add to the library' : 'Edit', fields: [{ k: 'title', label: 'Title', value: it.title, required: true }, { type: 'row', fields: [{ k: 'by', label: 'By / season', value: it.by }, { k: 'type', label: 'Type', type: 'select', value: it.type, options: ['Book', 'Show', 'Film', 'Podcast', 'Game'] }] }, { type: 'row', fields: [{ k: 'status', label: 'Status', type: 'select', value: it.status, options: L.LIBRARY_STATUS }, { k: 'rating', label: 'Rating 0–5 (when finished)', type: 'number', value: it.rating }] }, { type: 'row', fields: [{ k: 'finished', label: 'Finished on', type: 'date', value: it.finished }, { k: 'note', label: 'Where you are / note', value: it.note }] }],
+      onSave: o => { o.rating = L.clamp(Number(o.rating) || 0, 0, 5); if (o.status === 'done' && !o.finished) o.finished = today(); if (isNew) state.library.push({ id: L.uid('l'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.library = state.library.filter(x => x.id !== it.id); } });
+  },
+  learning(c) {
+    const isNew = !c; const it = c || { name: '', emoji: '✎', kind: 'Course', total: 10, done: 0, next: '', note: '' };
+    openForm({ title: isNew ? 'Add something to learn' : 'Edit', fields: [{ type: 'row', fields: [{ k: 'name', label: 'What', value: it.name, required: true }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { type: 'row', fields: [{ k: 'kind', label: 'Kind', type: 'select', value: it.kind, options: ['Course', 'Language', 'Skill', 'Book club', 'Other'] }, { k: 'total', label: 'Lessons / sessions in total', type: 'number', value: it.total }] }, { type: 'row', fields: [{ k: 'done', label: 'Done so far', type: 'number', value: it.done }, { k: 'next', label: 'Next up', value: it.next }] }, { k: 'note', label: 'Note', value: it.note }],
+      onSave: o => { if (isNew) state.learning.push({ id: L.uid('le'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.learning = state.learning.filter(x => x.id !== it.id); } });
+  },
+  chore(c) {
+    const isNew = !c; const it = c || { name: '', emoji: '🧹', every: 7, lastDone: '', who: '' };
+    openForm({ title: isNew ? 'Add a chore' : 'Edit chore', fields: [{ type: 'row', fields: [{ k: 'name', label: 'Chore', value: it.name, required: true }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { type: 'row', fields: [{ k: 'every', label: 'How often', type: 'select', value: it.every, options: L.CHORE_EVERY }, { k: 'who', label: 'Whose job (optional)', value: it.who }] }, { k: 'lastDone', label: 'Last done', type: 'date', value: it.lastDone || '' }],
+      onSave: o => { o.every = Number(o.every) || 7; o.lastDone = o.lastDone || null; if (isNew) state.chores.push({ id: L.uid('ch'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.chores = state.chores.filter(x => x.id !== it.id); } });
+  },
+  person(p) {
+    const isNew = !p; const it = p || { name: '', emoji: '☺', relation: 'Friend', birthday: '', lastContact: '', every: 14, note: '', gifts: '' };
+    openForm({ title: isNew ? 'Add someone' : 'Edit', fields: [{ type: 'row', fields: [{ k: 'name', label: 'Name', value: it.name, required: true }, { k: 'emoji', label: 'Emoji', value: it.emoji }] }, { type: 'row', fields: [{ k: 'relation', label: 'Who they are', type: 'select', value: it.relation, options: ['Family', 'Friend', 'Work', 'Neighbour', 'Other'] }, { k: 'birthday', label: 'Birthday', type: 'date', value: it.birthday }] }, { type: 'row', fields: [{ k: 'lastContact', label: 'Last proper catch-up', type: 'date', value: it.lastContact || '' }, { k: 'every', label: 'Aim to talk every (days)', type: 'number', value: it.every }] }, { k: 'gifts', label: 'Gift ideas', value: it.gifts }, { k: 'note', label: 'Notes', type: 'textarea', value: it.note }],
+      onSave: o => { o.every = Number(o.every) || 0; o.lastContact = o.lastContact || null; if (isNew) state.people.push({ id: L.uid('pe'), ...o }); else Object.assign(it, o); }, onDelete: isNew ? null : () => { state.people = state.people.filter(x => x.id !== it.id); } });
+  },
+
   tripSpend(trip) {
     openForm({ title: `Spent on ${trip.name}`, fields: [{ type: 'row', fields: [{ k: 'amount', label: `Amount (${cur()})`, type: 'number', step: '0.01', required: true }, { k: 'category', label: 'Category', type: 'select', options: (trip.categories || []).map(c => [c.id, `${c.emoji || ''} ${c.name}`]) }] }, { k: 'what', label: 'What', required: true, placeholder: 'Flights' }], onSave: o => { trip.spending = trip.spending || []; trip.spending.push({ id: L.uid('ts'), ...o }); } });
   },
@@ -510,6 +671,31 @@ const ACT = {
   import: () => openForm({ title: 'Restore a backup', fields: [{ k: 'text', label: 'Paste the backup text', type: 'textarea' }], saveLabel: 'Restore', onSave: o => { try { state = L.parseBackup(o.text); toast('Restored'); } catch (e) { toast(e.message); } } }),
   'reset-empty': () => openForm({ title: 'Clear everything?', fields: [{ k: 'ok', label: 'Yes, clear all data on this tablet', type: 'checkbox' }], saveLabel: 'Clear', onSave: o => { if (o.ok) { state = emptyState(new Date()); toast('Cleared'); } } }),
   'reset-seed': () => openForm({ title: 'Load the sample data?', fields: [{ k: 'ok', label: 'Yes, replace what is here with the sample', type: 'checkbox' }], saveLabel: 'Load', onSave: o => { if (o.ok) { state = seedState(new Date()); toast('Sample loaded'); } } }),
+  'edit-routine': d => F.routine(d.id ? byId(state.routines, d.id) : null),
+  'routine-step': d => { const r = byId(state.routines, d.id); r.log = L.toggleRoutineStep(r, today(), d.sid); save(); render(); },
+  'edit-project': d => F.project(d.id ? byId(state.projects, d.id) : null),
+  'project-task': d => { const p = byId(state.projects, d.id); const x = byId(p.tasks, d.sid); x.done = !x.done; save(); render(); },
+  'project-task-drop': d => { const p = byId(state.projects, d.id); p.tasks = p.tasks.filter(x => x.id !== d.sid); save(); render(); },
+  'project-status': d => { byId(state.projects, d.id).status = d.v; save(); render(); },
+  'edit-note': d => F.note(d.id ? byId(state.notes, d.id) : null),
+  'edit-reset-item': d => F.resetItem(d.id ? byId(state.reset.items, d.id) : null),
+  'reset-toggle': d => { const i = byId(state.reset.items, d.id); i.done = !i.done; save(); render(); },
+  'reset-text': d => textPrompt(d.k === 'wins' ? 'Wins this week' : 'One thing to drop', d.k === 'wins' ? 'What went well?' : 'What is not earning its place?', state.reset[d.k] || '', v => { state.reset[d.k] = v; }),
+  'reset-finish': () => openForm({ title: 'Finish this reset?', fields: [{ k: 'ok', label: 'Yes, save it to history and clear the ticks', type: 'checkbox', value: true }], saveLabel: 'Finish', onSave: o => { if (o.ok) { state.reset = L.finishReset(state.reset, today()); toast('Fresh week. Nice.'); } } }),
+  'edit-bucket': d => F.bucket(d.id ? byId(state.bucket, d.id) : null),
+  'bucket-toggle': d => { const b = byId(state.bucket, d.id); b.done = !b.done; b.when = b.done ? (b.when || today()) : ''; save(); render(); },
+  'edit-workout': d => F.workout(d.id ? byId(state.workouts, d.id) : null, d.date || today()),
+  'workout-toggle': d => { const w = byId(state.workouts, d.id); w.done = !w.done; save(); render(); },
+  'edit-library': d => F.library(d.id ? byId(state.library, d.id) : null),
+  'library-status': d => { const i = byId(state.library, d.id); i.status = d.v; if (d.v === 'done' && !i.finished) i.finished = today(); save(); render(); },
+  'edit-learning': d => F.learning(d.id ? byId(state.learning, d.id) : null),
+  'learning-plus': d => { const c = byId(state.learning, d.id); c.done = (c.done || 0) + 1; save(); render(); },
+  'learning-minus': d => { const c = byId(state.learning, d.id); c.done = Math.max(0, (c.done || 0) - 1); save(); render(); },
+  'edit-chore': d => F.chore(d.id ? byId(state.chores, d.id) : null),
+  'chore-done': d => { byId(state.chores, d.id).lastDone = today(); save(); render(); toast('Done. Clock restarted.'); },
+  'edit-person': d => F.person(d.id ? byId(state.people, d.id) : null),
+  'person-contact': d => { byId(state.people, d.id).lastContact = today(); save(); render(); },
+  'set-workout-target': () => textPrompt('Workouts a week', 'Target', state.settings.workoutTarget || 3, v => { state.settings.workoutTarget = Math.max(1, Number(v) || 3); }, 'number'),
   'modal-close': () => closeModal(),
   'modal-close-back': (d, el, ev) => { if (ev.target === el) closeModal(); },
 };
@@ -535,6 +721,8 @@ document.addEventListener('submit', ev => {
   if (!text) return;
   if (kind === 'capture') { state.inbox.push({ id: L.uid('ib'), text, at: new Date().toISOString() }); toast('Caught. Sort it from the Home page.'); }
   if (kind === 'goal-step') byId(state.goals, form.dataset.id).steps.push({ id: L.uid('s'), text, done: false });
+  if (kind === 'routine-step') byId(state.routines, form.dataset.id).steps.push({ id: L.uid('rs'), text });
+  if (kind === 'project-task') byId(state.projects, form.dataset.id).tasks.push({ id: L.uid('pt'), text, done: false });
   if (kind === 'trip-todo') { const t = byId(state.trips, form.dataset.id); (t.todo = t.todo || []).push({ id: L.uid('tt'), text, done: false }); }
   if (kind === 'trip-pack') { const t = byId(state.trips, form.dataset.id); (t.packing = t.packing || []).push({ id: L.uid('pk'), text, packed: false }); }
   log('submit', kind, text);

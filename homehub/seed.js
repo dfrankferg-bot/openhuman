@@ -107,10 +107,79 @@ export function seedState(today = new Date()) {
     ],
     word: 'Steady',
   };
-  return { version: STATE_VERSION, created: t, settings: { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, showSeed: true }, inbox: [], plan, habits, goals, challenges, meals, grocery, money, trips, year };
+  const routines = [
+    { id: uid('r'), name: 'Morning routine', emoji: '🌅', when: 'morning', steps: [{ id: uid('rs'), text: 'Glass of water' }, { id: uid('rs'), text: 'Open the curtains, 5 min of light' }, { id: uid('rs'), text: 'Stretch' }, { id: uid('rs'), text: 'Look at today in Plan' }], log: { [rel(-1)]: [], [rel(-2)]: [] } },
+    { id: uid('r'), name: 'Evening wind-down', emoji: '🌙', when: 'evening', steps: [{ id: uid('rs'), text: 'Kitchen reset' }, { id: uid('rs'), text: 'Lay out tomorrow' }, { id: uid('rs'), text: 'Phone on the charger, out of the bedroom' }, { id: uid('rs'), text: 'Read 10 pages' }], log: {} },
+    { id: uid('r'), name: 'Sunday reset', emoji: '🧺', when: 'weekly', steps: [{ id: uid('rs'), text: 'Laundry on' }, { id: uid('rs'), text: 'Plan the meals' }, { id: uid('rs'), text: 'Check the money page' }, { id: uid('rs'), text: 'Water the plants' }], log: {} },
+  ];
+  routines[0].log[rel(-1)] = routines[0].steps.map(x => x.id); routines[0].log[rel(-2)] = routines[0].steps.slice(0, 3).map(x => x.id);
+  const projects = [
+    { id: uid('pj'), name: 'Garden raised beds', emoji: '🪴', status: 'active', area: 'Home', due: rel(40), note: 'Two beds along the back fence, herbs in one, salad in the other.', tasks: [{ id: uid('pt'), text: 'Measure the back fence', done: true }, { id: uid('pt'), text: 'Order sleepers', done: true }, { id: uid('pt'), text: 'Build frame one', done: false }, { id: uid('pt'), text: 'Buy compost', done: false }] },
+    { id: uid('pj'), name: 'Hallway tablet hub', emoji: '📱', status: 'active', area: 'Home', due: rel(10), note: 'Wall-mount the tablet by the door, charger hidden behind the frame.', tasks: [{ id: uid('pt'), text: 'Pick a wall mount', done: true }, { id: uid('pt'), text: 'Run the cable behind the trim', done: false }, { id: uid('pt'), text: 'Set up kiosk mode', done: false }] },
+    { id: uid('pj'), name: 'Family photo book', emoji: '📖', status: 'idea', area: 'People', due: '', note: 'One a year, printed, for the shelf.', tasks: [{ id: uid('pt'), text: 'Pick 60 photos', done: false }] },
+    { id: uid('pj'), name: 'Switch energy supplier', emoji: '⚡', status: 'done', area: 'Money', due: rel(-20), note: 'Saved about $18 a month.', tasks: [{ id: uid('pt'), text: 'Compare tariffs', done: true }, { id: uid('pt'), text: 'Sign up', done: true }] },
+  ];
+  const notes = [
+    { id: uid('n'), title: 'Wifi', body: 'Guest network: HomeHub-Guest\nAsk for the password, it is on the fridge.', color: 'yellow', pinned: true, at: rel(-30) },
+    { id: uid('n'), title: 'Plumber', body: 'Dave, came for the boiler in October. Said the pressure valve is fine until next service.', color: 'blue', pinned: false, at: rel(-12) },
+    { id: uid('n'), title: 'Gift ideas', body: 'Mum: the blue scarf from the market\nAna: ceramics class voucher', color: 'rose', pinned: true, at: rel(-4) },
+    { id: uid('n'), title: 'Recipe to try', body: 'Miso butter salmon, 20 minutes, the one from the Saturday paper.', color: 'green', pinned: false, at: rel(-2) },
+  ];
+  const reset = { lastReset: rel(-6), wins: '', drop: '', history: [{ date: rel(-6), wins: 'Garden bed one is built', drop: 'Checking email after 9pm', done: 9, total: 10 }, { date: rel(-13), wins: 'Finished the photo cull', drop: '', done: 8, total: 10 }], items: [
+    { id: uid('rt'), group: 'Home', text: 'Clear every surface', done: true }, { id: uid('rt'), group: 'Home', text: 'Fridge clean-out', done: true }, { id: uid('rt'), group: 'Home', text: 'Bins out, recycling sorted', done: false }, { id: uid('rt'), group: 'Home', text: 'Change the bed', done: false },
+    { id: uid('rt'), group: 'Admin', text: 'Pay what is due this week', done: true }, { id: uid('rt'), group: 'Admin', text: 'Inbox to zero on the hub', done: false }, { id: uid('rt'), group: 'Admin', text: 'Plan next week', done: false },
+    { id: uid('rt'), group: 'Self', text: 'Pick the meals', done: true }, { id: uid('rt'), group: 'Self', text: 'Book one thing to look forward to', done: false }, { id: uid('rt'), group: 'Self', text: 'Early night', done: false } ] };
+  const bucket = [
+    { id: uid('bk'), text: 'See the northern lights', emoji: '🌌', category: 'Travel', done: false, when: '', note: 'Tromsø in February, or Iceland.' },
+    { id: uid('bk'), text: 'Run a half marathon', emoji: '🏅', category: 'Health', done: false, when: '', note: '' },
+    { id: uid('bk'), text: 'Learn to make fresh pasta', emoji: '🍝', category: 'Food', done: true, when: rel(-90), note: 'Nonna-level, not yet. Edible, yes.' },
+    { id: uid('bk'), text: 'Sleep in a treehouse', emoji: '🌳', category: 'Travel', done: false, when: '', note: '' },
+    { id: uid('bk'), text: 'Host a proper dinner party for eight', emoji: '🍽️', category: 'People', done: false, when: '', note: '' },
+    { id: uid('bk'), text: 'Grow something we actually eat', emoji: '🥬', category: 'Home', done: false, when: '', note: 'Raised beds first.' },
+  ];
+  const workouts = [
+    { id: uid('w'), date: d(0), title: 'Pilates class', type: 'Pilates', minutes: 50, done: d(0) <= t },
+    { id: uid('w'), date: d(1), title: 'Easy run 5K', type: 'Run', minutes: 32, done: d(1) <= t },
+    { id: uid('w'), date: d(3), title: 'Upper body and core', type: 'Strength', minutes: 40, done: d(3) < t },
+    { id: uid('w'), date: d(5), title: 'Run club intervals', type: 'Run', minutes: 45, done: false },
+    { id: uid('w'), date: d(6), title: 'Long walk', type: 'Walk', minutes: 60, done: false },
+    { id: uid('w'), date: isoDate(addDays(wk, -5)), title: 'Pilates flow', type: 'Pilates', minutes: 45, done: true }, { id: uid('w'), date: isoDate(addDays(wk, -4)), title: 'Lower body strength', type: 'Strength', minutes: 40, done: true }, { id: uid('w'), date: isoDate(addDays(wk, -2)), title: 'Run 6K', type: 'Run', minutes: 38, done: true },
+    { id: uid('w'), date: isoDate(addDays(wk, -12)), title: 'Pilates', type: 'Pilates', minutes: 45, done: true }, { id: uid('w'), date: isoDate(addDays(wk, -9)), title: 'Run 5K', type: 'Run', minutes: 33, done: true },
+  ];
+  const library = [
+    { id: uid('l'), title: 'Tomorrow, and Tomorrow, and Tomorrow', by: 'Gabrielle Zevin', type: 'Book', status: 'now', rating: 0, finished: '', note: 'Page 140' },
+    { id: uid('l'), title: 'Salt Fat Acid Heat', by: 'Samin Nosrat', type: 'Book', status: 'queue', rating: 0, finished: '', note: '' },
+    { id: uid('l'), title: 'The Bear', by: 'Season 3', type: 'Show', status: 'now', rating: 0, finished: '', note: 'Episode 4' },
+    { id: uid('l'), title: 'Piranesi', by: 'Susanna Clarke', type: 'Book', status: 'done', rating: 5, finished: rel(-40), note: 'Strange and lovely.' },
+    { id: uid('l'), title: 'Cautionary Tales', by: 'Tim Harford', type: 'Podcast', status: 'queue', rating: 0, finished: '', note: 'The Titanic episode first' },
+    { id: uid('l'), title: 'Past Lives', by: 'Celine Song', type: 'Film', status: 'done', rating: 4, finished: rel(-70), note: '' },
+  ];
+  const learning = [
+    { id: uid('le'), name: 'Portuguese basics', emoji: '🇵🇹', kind: 'Language', total: 30, done: 11, next: 'Lesson 12: ordering food', note: 'Before Lisbon.' },
+    { id: uid('le'), name: 'Sourdough course', emoji: '🍞', kind: 'Course', total: 8, done: 3, next: 'Shaping and scoring', note: '' },
+    { id: uid('le'), name: 'Piano, grade 1 pieces', emoji: '🎹', kind: 'Skill', total: 12, done: 2, next: 'Minuet in G, right hand', note: '15 minutes after dinner.' },
+  ];
+  const chores = [
+    { id: uid('ch'), name: 'Bins out', emoji: '🗑️', every: 7, lastDone: rel(-8), who: 'Sam' }, { id: uid('ch'), name: 'Hoover downstairs', emoji: '🧹', every: 7, lastDone: rel(-3), who: 'Alex' },
+    { id: uid('ch'), name: 'Water the plants', emoji: '🪴', every: 2, lastDone: rel(-2), who: '' }, { id: uid('ch'), name: 'Change the bed', emoji: '🛏️', every: 14, lastDone: rel(-12), who: 'Sam' },
+    { id: uid('ch'), name: 'Clean the bathroom', emoji: '🛁', every: 7, lastDone: rel(-1), who: 'Alex' }, { id: uid('ch'), name: 'Descale the kettle', emoji: '🫖', every: 30, lastDone: rel(-35), who: '' },
+    { id: uid('ch'), name: 'Boiler service', emoji: '🔥', every: 365, lastDone: rel(-300), who: '' }, { id: uid('ch'), name: 'Smoke alarm test', emoji: '🚨', every: 30, lastDone: rel(-10), who: '' },
+    { id: uid('ch'), name: 'Car MOT', emoji: '🚗', every: 365, lastDone: rel(-340), who: '' }, { id: uid('ch'), name: 'Wash the windows', emoji: '🪟', every: 90, lastDone: null, who: '' },
+  ];
+  const yr = today.getFullYear();
+  const bd = (m, dd, y) => `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  const soon = addDays(today, 12); const soon2 = addDays(today, 40);
+  const people = [
+    { id: uid('pe'), name: 'Mum', emoji: '💐', relation: 'Family', birthday: bd(soon.getMonth() + 1, soon.getDate(), yr - 63), lastContact: rel(-6), every: 7, note: 'Likes a call on Sunday afternoons.', gifts: 'The blue scarf from the market' },
+    { id: uid('pe'), name: 'Ana', emoji: '🎨', relation: 'Friend', birthday: bd(soon2.getMonth() + 1, soon2.getDate(), yr - 33), lastContact: rel(-2), every: 14, note: 'Brunch most Saturdays.', gifts: 'Ceramics class voucher' },
+    { id: uid('pe'), name: 'Mia', emoji: '🍣', relation: 'Friend', birthday: '', lastContact: rel(-20), every: 14, note: 'Moved to the new flat in October, ask how it is.', gifts: '' },
+    { id: uid('pe'), name: 'Grandad Joe', emoji: '🎣', relation: 'Family', birthday: bd(3, 14, yr - 84), lastContact: rel(-15), every: 10, note: 'Prefers a proper phone call to messages.', gifts: 'Fishing magazine subscription' },
+    { id: uid('pe'), name: 'Sophie', emoji: '💼', relation: 'Work', birthday: '', lastContact: rel(-1), every: 30, note: 'Mentor. Monthly call.', gifts: '' },
+  ];
+  return { version: STATE_VERSION, created: t, settings: { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, showSeed: true }, inbox: [], plan, habits, goals, challenges, meals, grocery, money, trips, year, routines, projects, notes, reset, bucket, workouts, library, learning, chores, people };
 }
 
 export function emptyState(today = new Date()) {
   const s = seedState(today);
-  return { ...s, inbox: [], plan: [], habits: [], goals: [], challenges: [], meals: [], grocery: [], money: { currency: '$', categories: s.money.categories, income: [], bills: [], spending: [] }, trips: [], year: { ...s.year, areas: s.year.areas.map(a => ({ ...a, rating: 3, weight: 2, focus: false, want: '', blocker: '' })), word: '' } };
+  return { ...s, inbox: [], plan: [], habits: [], goals: [], challenges: [], meals: [], grocery: [], money: { currency: '$', categories: s.money.categories, income: [], bills: [], spending: [] }, trips: [], year: { ...s.year, areas: s.year.areas.map(a => ({ ...a, rating: 3, weight: 2, focus: false, want: '', blocker: '' })), word: '' }, routines: [], projects: [], notes: [], reset: { items: s.reset.items.map(i => ({ ...i, done: false })), lastReset: null, wins: '', drop: '', history: [] }, bucket: [], workouts: [], library: [], learning: [], chores: [], people: [] };
 }

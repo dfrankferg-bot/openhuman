@@ -293,5 +293,130 @@ export function parseBackup(text) {
   }
   if (!data.money || typeof data.money !== 'object') throw new Error('Backup is missing "money".');
   if (!data.year || typeof data.year !== 'object') throw new Error('Backup is missing "year".');
-  return data;
+  return normalizeState(data);
+}
+
+// ---------- Routines ----------
+
+/** Steps ticked on a day for a routine. */
+export function routineDone(routine, iso) {
+  return (routine.log && routine.log[iso]) || [];
+}
+export function routineProgress(routine, iso) {
+  const total = (routine.steps || []).length;
+  const done = routineDone(routine, iso).filter(id => (routine.steps || []).some(s => s.id === id)).length;
+  return { done, total, pct: pct(done, total), complete: total > 0 && done === total };
+}
+export function toggleRoutineStep(routine, iso, stepId) {
+  const log = { ...(routine.log || {}) };
+  log[iso] = toggleInList(log[iso] || [], stepId);
+  if (!log[iso].length) delete log[iso];
+  return log;
+}
+
+// ---------- Household chores ----------
+
+/** Due state of a repeating chore. every = interval in days; lastDone = ISO or null. */
+export function choreStatus(chore, todayIso) {
+  if (!chore.lastDone) return { nextDue: todayIso, daysOver: 0, state: 'due', label: 'Not done yet' };
+  const next = isoDate(addDays(fromIso(chore.lastDone), Math.max(1, chore.every || 7)));
+  const over = daysUntil(todayIso, fromIso(next)); // positive when past due
+  if (over > 0) return { nextDue: next, daysOver: over, state: 'overdue', label: `${over} day${over === 1 ? '' : 's'} overdue` };
+  if (over === 0) return { nextDue: next, daysOver: 0, state: 'due', label: 'Due today' };
+  return { nextDue: next, daysOver: over, state: 'ok', label: `Due ${relativeDays(-over).toLowerCase()}` };
+}
+export const CHORE_EVERY = [[1, 'Every day'], [2, 'Every 2 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [90, 'Every 3 months'], [365, 'Once a year']];
+export function everyLabel(n) {
+  const hit = CHORE_EVERY.find(([v]) => v === n);
+  return hit ? hit[1] : `Every ${n} days`;
+}
+
+// ---------- People ----------
+
+/** Days until the next occurrence of a birthday given as YYYY-MM-DD or MM-DD. 0 on the day. */
+export function nextBirthday(birthday, from) {
+  if (!birthday) return null;
+  const md = birthday.slice(-5);
+  const [m, d] = md.split('-').map(Number);
+  if (!m || !d) return null;
+  const base = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  let next = new Date(from.getFullYear(), m - 1, d);
+  if (next < base) next = new Date(from.getFullYear() + 1, m - 1, d);
+  return Math.round((next - base) / DAY_MS);
+}
+/** Age they turn at the next birthday, when the year is known. */
+export function turningAge(birthday, from) {
+  if (!birthday || birthday.length < 10) return null;
+  const y = Number(birthday.slice(0, 4));
+  const days = nextBirthday(birthday, from);
+  const nextYear = days === null ? null : new Date(from.getFullYear(), from.getMonth(), from.getDate() + days).getFullYear();
+  return nextYear === null ? null : nextYear - y;
+}
+export function daysSince(iso, from) {
+  if (!iso) return null;
+  return -daysUntil(iso, from);
+}
+/** Contact nudge: how overdue a catch-up is against the "every N days" rhythm. */
+export function contactStatus(person, from) {
+  const since = daysSince(person.lastContact, from);
+  const every = person.every || 0;
+  if (since === null) return { since: null, over: null, label: 'No catch-up logged' };
+  if (!every) return { since, over: 0, label: since === 0 ? 'Today' : `${since} days ago` };
+  const over = since - every;
+  return { since, over, label: over > 0 ? `${over} days overdue` : since === 0 ? 'Today' : `${since} days ago` };
+}
+
+// ---------- Library / learning / workouts ----------
+
+export const LIBRARY_STATUS = [['queue', 'Up next'], ['now', 'In progress'], ['done', 'Finished']];
+export function libraryCounts(items, year) {
+  const finished = items.filter(i => i.status === 'done' && (i.finished || '').startsWith(String(year)));
+  const byType = {};
+  for (const i of finished) byType[i.type] = (byType[i.type] || 0) + 1;
+  return { finishedThisYear: finished.length, byType, now: items.filter(i => i.status === 'now').length, queue: items.filter(i => i.status === 'queue').length };
+}
+export function learningProgress(course) {
+  return { done: course.done || 0, total: course.total || 0, pct: pct(course.done || 0, course.total || 0) };
+}
+export function workoutsInWeek(workouts, anchor) {
+  const keys = weekDays(anchor).map(isoDate);
+  return workouts.filter(w => keys.includes(w.date));
+}
+export function workoutWeekStats(workouts, anchor, target = 3) {
+  const week = workoutsInWeek(workouts, anchor);
+  const done = week.filter(w => w.done);
+  return { planned: week.length, done: done.length, minutes: done.reduce((a, w) => a + (w.minutes || 0), 0), target, pct: pct(done.length, target) };
+}
+
+// ---------- Reset ----------
+
+export function resetProgress(reset) {
+  const items = reset.items || [];
+  const done = items.filter(i => i.done).length;
+  return { done, total: items.length, pct: pct(done, items.length) };
+}
+/** Archive the current reset into history and clear ticks. Returns the new reset object. */
+export function finishReset(reset, todayIso) {
+  const p = resetProgress(reset);
+  const entry = { date: todayIso, wins: reset.wins || '', drop: reset.drop || '', done: p.done, total: p.total };
+  return { ...reset, items: (reset.items || []).map(i => ({ ...i, done: false })), wins: '', drop: '', lastReset: todayIso, history: [entry, ...(reset.history || [])].slice(0, 26) };
+}
+
+// ---------- State shape ----------
+
+/** Fill in lists that older saves or backups did not have, so every page can render. */
+export function normalizeState(s) {
+  const out = { ...s };
+  for (const k of ['inbox', 'plan', 'habits', 'goals', 'challenges', 'meals', 'grocery', 'trips', 'routines', 'projects', 'notes', 'bucket', 'workouts', 'library', 'learning', 'chores', 'people']) {
+    if (!Array.isArray(out[k])) out[k] = [];
+  }
+  out.money = out.money && typeof out.money === 'object' ? out.money : { currency: '$', categories: [], income: [], bills: [], spending: [] };
+  for (const k of ['categories', 'income', 'bills', 'spending']) if (!Array.isArray(out.money[k])) out.money[k] = [];
+  out.year = out.year && typeof out.year === 'object' ? out.year : { areas: [], word: '' };
+  if (!Array.isArray(out.year.areas)) out.year.areas = [];
+  out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
+  if (!Array.isArray(out.reset.items)) out.reset.items = [];
+  if (!Array.isArray(out.reset.history)) out.reset.history = [];
+  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, ...(out.settings || {}) };
+  return out;
 }

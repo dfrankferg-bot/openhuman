@@ -2,7 +2,14 @@
 
 A calm, cream-coloured family life planner built for a wall-mounted Android tablet (the ApoloSign in the hallway, or any Android tablet, iPad or laptop browser). It is a small static web app: three files of plain HTML, CSS and JavaScript, no build step, no accounts, no server. Everything is saved on the device itself.
 
-Pages: **Home** (today, habits, tonight's dinner, bills due, goals), **Plan** (week board), **Habits** (30-day tap grid), **Your year** (life wheel), **Goals** (progress cards + steps), **Challenges** (30-day style daily tasks), **Meals** (week grid + grocery list), **Money** (left to spend, budgets, bills, money in), **Travel** (countdown, trip budget, to do, packing), **Settings** (night dim, backup, restore).
+Pages, grouped as in the sidebar:
+
+- **Home**: today's plan, habits to tick, routines, tonight's dinner, grocery progress, chores due, bills coming up, goals, inbox of caught thoughts.
+- **Productivity**: **Plan** (week board and day view, weekly repeats), **Habits** (30-day tap grid, streaks), **Routines** (morning, evening, weekly step lists that reset daily), **Projects** (doing / someday / done with tasks), **Notes** (sticky notes, pinned first), **Reset** (weekly reset checklist with wins, one thing to drop, and history).
+- **Vision**: **Your year** (life wheel: rate each area, pick focus areas, word of the year), **Goals** (cards with steps or a number target), **Bucket list**.
+- **Self-care**: **Challenges** (30-day style daily tasks), **Workouts** (week strip, minutes, four-week bars), **Meals** (week grid plus grocery list).
+- **Lifestyle**: **Money** (left to spend, safe-to-spend today, six-month bars, budgets, bills, money in), **Library** (books, shows, films, podcasts: up next / in progress / finished with ratings), **Learning** (courses and skills with lesson counts), **Travel** (countdown, trip budget by category, to do, packing), **Household** (chores on a rhythm: tick and the clock restarts), **People** (birthdays coming up, who to reach out to, gift ideas).
+- **Settings**: greeting, currency, night dim hours, workouts-a-week target, full screen, backup, restore, clear, reload sample.
 
 Design is modelled on the layout of Templates by Gabi's Life Planner (sidebar + hubs, powder-blue selection, serif headings, cream cards). All code and sample content here is original.
 
@@ -39,7 +46,8 @@ ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 
 
 - Data lives in the browser's local storage on that one device (key `homehub.v1`). Nothing is sent anywhere.
 - **Settings → Copy backup** copies the whole planner as JSON text. Paste it into a note, email or file. **Paste backup** restores it on the same or another device.
-- **Clear all** empties every page but keeps the budget categories; **Load sample** brings the demo content back.
+- **Clear all** empties every page but keeps the budget categories and the reset checklist; **Load sample** brings the demo content back.
+- Backups from an earlier version of the hub restore fine: lists that did not exist then are created empty.
 - To debug, run `localStorage.setItem('homehub.debug','1')` in the browser console and the app logs every action with a `[homehub]` prefix.
 
 ## Files
