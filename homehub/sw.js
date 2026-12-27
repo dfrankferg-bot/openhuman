@@ -1,6 +1,6 @@
 // Offline cache for the Home Hub so the tablet keeps working without wifi.
-const CACHE = 'homehub-v1';
-const FILES = ['./', './index.html', './styles.css', './app.js', './logic.js', './seed.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'homehub-v2';
+const FILES = ['./', './index.html', './styles.css', './app.js', './logic.js', './seed.js', './icons.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

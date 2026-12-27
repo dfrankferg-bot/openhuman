@@ -42,6 +42,10 @@ The tablet only needs a browser and a URL. Pick one way to host the files, then 
 
 ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 1280×800 or 1920×1200 landscape screen. The layout is tuned for 1280×800 first and scales up from there.
 
+## Photos
+
+Goals, habits, trips and people can carry a photo, and Your year has a vision board. Tap the camera, pick a picture from the tablet, and it is shrunk to about 900 px and stored with the rest of the data on the device (roughly 40 to 90 KB each; browsers allow about 5 MB in total, Settings shows the count). In Fully Kiosk Browser turn on *Web Content → Enable file uploads* so the picker opens. Photos are included in backups.
+
 ## Data, backup, restore
 
 - Data lives in the browser's local storage on that one device (key `homehub.v1`). Nothing is sent anywhere.
@@ -59,6 +63,7 @@ ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 
 | `app.js` | State, storage, routing by `#hash`, page renderers, forms, actions, clock and night dim |
 | `logic.js` | Pure helpers (dates, money, habit counts, budgets, challenge progress, wheel geometry, backup validation) |
 | `seed.js` | Sample household data generated relative to today, plus an empty state |
+| `icons.js` | Line icons for the sidebar and buttons |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline cache and home-screen install |
 | `logic.test.mjs` | Unit tests for `logic.js` and the seed (`npm test`, needs Node 20+) |
 

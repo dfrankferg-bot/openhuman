@@ -106,6 +106,7 @@ export function seedState(today = new Date()) {
       { id: 'travel', name: 'Travel', emoji: '✈️', rating: 3, weight: 1, focus: false, want: 'Two trips, one of them somewhere new', blocker: '' },
     ],
     word: 'Steady',
+    board: [],
   };
   const routines = [
     { id: uid('r'), name: 'Morning routine', emoji: '🌅', when: 'morning', steps: [{ id: uid('rs'), text: 'Glass of water' }, { id: uid('rs'), text: 'Open the curtains, 5 min of light' }, { id: uid('rs'), text: 'Stretch' }, { id: uid('rs'), text: 'Look at today in Plan' }], log: { [rel(-1)]: [], [rel(-2)]: [] } },

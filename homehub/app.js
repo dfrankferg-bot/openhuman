@@ -1,6 +1,7 @@
 // Home Hub — app shell, rendering and interactions. Pure helpers live in logic.js, starter data in seed.js.
 import * as L from './logic.js';
 import { seedState, emptyState } from './seed.js';
+import { icon } from './icons.js';
 
 const STORAGE_KEY = 'homehub.v1';
 const log = (...a) => { try { if (localStorage.getItem('homehub.debug')) console.debug('[homehub]', ...a); } catch { /* ignore */ } };
@@ -34,7 +35,7 @@ function loadState() {
   return seedState(new Date());
 }
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { log('save failed', e); toast('Could not save on this device'); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { log('save failed', e); toast(/quota/i.test(String(e && e.name)) ? 'Storage is full: remove a photo or two in Settings' : 'Could not save on this device'); }
   log('saved');
 }
 try { window.claude?.hot?.snapshot?.(() => state); } catch { /* not hosted on claude.ai */ }
@@ -48,11 +49,11 @@ const $money = n => L.money(n, cur());
 
 // ---------- Navigation ----------
 const NAV = [
-  { group: null, items: [['home', '⌂', 'Home']] },
-  { group: 'Productivity', items: [['plan', '▦', 'Plan'], ['habits', '↻', 'Habits'], ['routines', '☀', 'Routines'], ['projects', '▣', 'Projects'], ['notes', '≡', 'Notes'], ['reset', '↺', 'Reset']] },
-  { group: 'Vision', items: [['year', '◎', 'Your year'], ['goals', '⚑', 'Goals'], ['bucket', '☆', 'Bucket list']] },
-  { group: 'Self-care', items: [['challenges', '☷', 'Challenges'], ['workouts', '⟟', 'Workouts'], ['meals', '☕', 'Meals']] },
-  { group: 'Lifestyle', items: [['money', '▭', 'Money'], ['library', '▤', 'Library'], ['learning', '✎', 'Learning'], ['travel', '✈', 'Travel'], ['household', '⌂', 'Household'], ['people', '☺', 'People']] },
+  { group: null, items: [['home', 'Home']] },
+  { group: 'Productivity', items: [['plan', 'Plan'], ['habits', 'Habits'], ['routines', 'Routines'], ['projects', 'Projects'], ['notes', 'Notes'], ['reset', 'Reset']] },
+  { group: 'Vision', items: [['year', 'Your year'], ['goals', 'Goals'], ['bucket', 'Bucket list']] },
+  { group: 'Self-care', items: [['challenges', 'Challenges'], ['workouts', 'Workouts'], ['meals', 'Meals']] },
+  { group: 'Lifestyle', items: [['money', 'Money'], ['library', 'Library'], ['learning', 'Learning'], ['travel', 'Travel'], ['household', 'Household'], ['people', 'People']] },
 ];
 const ROUTES = ['home', 'plan', 'habits', 'routines', 'projects', 'notes', 'reset', 'year', 'goals', 'bucket', 'challenges', 'workouts', 'meals', 'money', 'library', 'learning', 'travel', 'household', 'people', 'settings'];
 
@@ -79,8 +80,8 @@ function render() {
   const entering = lastRoute !== ui.route; lastRoute = ui.route;
   main.innerHTML = `
     <div class="topbar">
-      <form class="capture" data-form="capture"><span>✎</span><input id="capture-input" placeholder="Catch a thought - sort it later" autocomplete="off"></form>
-      ${state.inbox.length ? `<button class="btn ghost small" data-act="go" data-route="home">Inbox ${state.inbox.length}</button>` : ''}
+      <form class="capture" data-form="capture"><span class="muted">${icon('pencil', 18)}</span><input id="capture-input" placeholder="Catch a thought - sort it later" autocomplete="off"></form>
+      ${state.inbox.length ? `<button class="btn ghost small" data-act="go" data-route="home">${icon('inbox', 16)} Inbox ${state.inbox.length}</button>` : ''}
       <div class="topclock"><b id="side-time">${clockText(new Date())}</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
     </div>
     <div class="page ${entering && !reducedMotion() ? 'enter' : ''}">${page()}</div>`;
@@ -126,10 +127,10 @@ function celebrate() {
 function renderSide() {
   const side = document.getElementById('side');
   side.innerHTML = `
-    <div class="brand"><span class="logo">⌂</span><span>Home Hub</span></div>
-    ${NAV.map(g => `${g.group ? `<div class="group">${g.group}</div>` : ''}${g.items.map(([r, ico, label]) => `<button class="nav ${ui.route === r ? 'active' : ''}" data-act="go" data-route="${r}"><span class="ico">${ico}</span>${label}</button>`).join('')}`).join('')}
+    <div class="brand"><span class="logo">${icon('home', 18)}</span><span>Home Hub</span></div>
+    ${NAV.map(g => `${g.group ? `<div class="group">${g.group}</div>` : ''}${g.items.map(([r, label]) => `<button class="nav ${ui.route === r ? 'active' : ''}" data-act="go" data-route="${r}"><span class="ico">${icon(r)}</span>${label}</button>`).join('')}`).join('')}
     <div class="spacer"></div>
-    <button class="nav ${ui.route === 'settings' ? 'active' : ''}" data-act="go" data-route="settings"><span class="ico">⚙</span>Settings</button>`;
+    <button class="nav ${ui.route === 'settings' ? 'active' : ''}" data-act="go" data-route="settings"><span class="ico">${icon('settings')}</span>Settings</button>`;
 }
 const clockText = d => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -159,7 +160,7 @@ const PAGES = {
     return `
       <div class="home-hero">
         <div class="card"><div class="greet">${greet},<br>${esc(state.settings.name || 'home')}.</div>
-          <p class="muted" style="margin:10px 0 0">${items.filter(i => !i.done).length} things on today · ${state.habits.filter(h => h.days.includes(t)).length} of ${state.habits.length} habits ticked${dinner ? ` · ${esc(dinner.title)} tonight` : ''}</p></div>
+          ${state.year.word ? `<div class="hand" style="margin-top:8px">${esc(state.year.word)}, remember?</div>` : ''}<p class="muted" style="margin:10px 0 0">${items.filter(i => !i.done).length} things on today · ${state.habits.filter(h => h.days.includes(t)).length} of ${state.habits.length} habits ticked${dinner ? ` · ${esc(dinner.title)} tonight` : ''}</p></div>
         <div class="card"><div class="label">Left to spend</div><div class="big" style="margin-top:8px">${$money(ms.left)}</div><div class="muted" style="margin-top:6px">${L.monthLabel(L.monthKey(now))} · ${$money(ms.billsLeft)} in bills still to pay</div></div>
         <div class="card">${nextTrip ? `<div class="label">Next trip</div><div class="big" style="margin-top:8px">${Math.max(0, L.daysUntil(nextTrip.start, now))}</div><div class="muted" style="margin-top:6px">days to ${esc(nextTrip.name)} ${nextTrip.emoji || ''}</div>` : `<div class="label">Grocery list</div><div class="big" style="margin-top:8px">${groceries.total - groceries.got}</div><div class="muted" style="margin-top:6px">still to buy</div>`}</div>
       </div>
@@ -221,7 +222,7 @@ const PAGES = {
       `<div class="toolbar"><div class="nav-range"><button data-act="habits-shift" data-n="-30">‹</button><span>${label}</span><button data-act="habits-shift" data-n="30">›</button></div></div>
       <div class="card habit-grid">${state.habits.length ? `<table><thead><tr><th></th>${window.map(d => `<th class="${d === t ? 'today' : ''}">${L.fromIso(d).getDate()}</th>`).join('')}<th></th></tr></thead><tbody>
         ${state.habits.map(h => `<tr><td class="name"><button data-act="edit-habit" data-id="${h.id}">${h.emoji || ''} ${esc(h.name)}</button></td>${window.map(d => `<td class="cell"><button class="${h.days.includes(d) ? 'on' : ''}" data-act="habit-toggle" data-id="${h.id}" data-date="${d}" aria-label="${d}"></button></td>`).join('')}<td class="count">${L.habitCount(h, ui.habitsEnd, 30)} days</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Add your first habit to start the grid.</div>'}</div>
-      ${state.habits.length ? `<div class="label" style="margin:22px 0 10px">How it's going</div><div class="grid cols-4">${state.habits.map(h => { const weeks = [5, 4, 3, 2, 1, 0].map(w => L.habitCount(h, L.isoDate(L.addDays(L.fromIso(t), -7 * w)), 7)); return `<div class="card habit-card"><div class="row"><span class="emoji">${h.emoji || '✓'}</span><h3 style="font-size:18px">${esc(h.name)}</h3></div><div style="margin-top:10px"><span class="chip">${esc(h.cadence || 'Every day')}</span> <span class="chip sand">${L.habitStreak(h, t)} day streak</span></div><p class="muted" style="margin:10px 0 0">${esc(h.why || '')}</p><div class="mini">${weeks.map(n => n ? `<i style="height:${Math.max(8, n / 7 * 100)}%"></i>` : '<i class="off"></i>').join('')}</div><div class="row between faint" style="font-size:11px;margin-top:4px"><span>6 weeks ago</span><span>this week</span></div></div>`; }).join('')}</div>` : ''}`;
+      ${state.habits.length ? `<div class="label" style="margin:22px 0 10px">How it's going</div><div class="grid cols-4">${state.habits.map(h => { const weeks = [5, 4, 3, 2, 1, 0].map(w => L.habitCount(h, L.isoDate(L.addDays(L.fromIso(t), -7 * w)), 7)); return `<div class="card habit-card"><div class="cover ${h.photo ? 'photo' : 'tile-emoji'}" ${h.photo ? `style="background-image:url(${h.photo})"` : ''}>${h.photo ? '' : (h.emoji || '✓')}${photoBtn('habit-photo', `data-id="${h.id}"`, !!h.photo)}</div><div class="row"><span class="emoji">${h.emoji || '✓'}</span><h3 style="font-size:18px">${esc(h.name)}</h3></div><div style="margin-top:10px"><span class="chip">${esc(h.cadence || 'Every day')}</span> <span class="chip sand">${L.habitStreak(h, t)} day streak</span></div><p class="muted" style="margin:10px 0 0">${esc(h.why || '')}</p><div class="mini">${weeks.map(n => n ? `<i style="height:${Math.max(8, n / 7 * 100)}%"></i>` : '<i class="off"></i>').join('')}</div><div class="row between faint" style="font-size:11px;margin-top:4px"><span>6 weeks ago</span><span>this week</span></div></div>`; }).join('')}</div>` : ''}`;
   },
 
   // ----- Goals -----
@@ -230,7 +231,7 @@ const PAGES = {
     const detail = sel ? goalDetail(sel) : '';
     return pageHead('Goals', 'Three to five is plenty. Small steps count.', `<button class="btn" data-act="edit-goal">+ Add a goal</button>`) +
       (state.goals.length ? `<div class="card" style="margin-bottom:16px"><div class="pill-row">${state.goals.map(g => `<button class="pill ${sel && g.id === sel.id ? 'on' : ''}" data-act="open-goal" data-id="${g.id}">${esc(g.title)}</button>`).join('')}</div>${detail}</div>` : '<div class="empty">No goals yet. Add one to see it here.</div>') +
-      `<div class="grid cols-4">${state.goals.map(g => { const p = L.goalProgress(g); return `<button class="card goal-card" data-act="open-goal" data-id="${g.id}"><div class="cover" style="background:var(--tag-${['blue', 'yellow', 'green', 'rose', 'sand'][g.title.length % 5]})">${g.emoji || '⚑'}</div><h3>${esc(g.title)}</h3><div class="pill-row"><span class="chip outline">${esc(g.area || 'Life')}</span><span class="chip">By ${esc(g.by || 'someday')}</span></div><p class="muted" style="margin:0">${esc(g.note || '')}</p><div class="row between"><div style="flex:1">${bar(p.pct)}</div><b>${p.pct}%</b></div><div class="muted">${p.label}</div></button>`; }).join('')}</div>`;
+      `<div class="grid cols-4">${state.goals.map(g => { const p = L.goalProgress(g); return `<button class="card goal-card" data-act="open-goal" data-id="${g.id}">${g.photo ? `<div class="cover photo" style="background-image:url(${g.photo})"></div>` : `<div class="cover" style="background:var(--tag-${['blue', 'yellow', 'green', 'rose', 'sand'][g.title.length % 5]})">${g.emoji || '⚑'}</div>`}<h3>${esc(g.title)}</h3><div class="pill-row"><span class="chip outline">${esc(g.area || 'Life')}</span><span class="chip">By ${esc(g.by || 'someday')}</span></div><p class="muted" style="margin:0">${esc(g.note || '')}</p><div class="row between"><div style="flex:1">${bar(p.pct)}</div><b>${p.pct}%</b></div><div class="muted">${p.label}</div></button>`; }).join('')}</div>`;
   },
 
   // ----- Challenges -----
@@ -284,7 +285,7 @@ const PAGES = {
       return head + tools + `<div class="card"><div class="row between"><span class="label">Spending · ${L.monthLabel(key)}</span><b>${$money(ms.spent)}</b></div><div class="list" style="margin-top:6px">${spending.map(s => { const c = byId(state.money.categories, s.category); return `<button class="item" data-act="edit-spending" data-id="${s.id}" style="width:100%;text-align:left"><span class="emoji">${c?.emoji || '🧾'}</span><div class="grow"><div>${esc(s.what || c?.name || 'Spending')}</div><div class="sub">${c?.name || ''}${s.date ? ` · ${L.fromIso(s.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</div></div><b>${$money(s.amount)}</b></button>`; }).join('') || '<div class="empty">Nothing logged this month</div>'}</div></div>`;
     }
     return head + tools + `<div class="money-grid">
-      <div class="card"><div class="grid cols-2"><div><div class="row between"><span class="label">Left to spend</span><span class="serif muted" style="font-size:20px">${ms.left >= 0 ? "You're doing fine" : 'Over this month'}</span></div><div class="big" style="margin-top:10px">${$money(ms.left)}</div><div class="muted" style="margin-top:4px">of the ${$money(ms.incomeTotal)} that came in this month</div>
+      <div class="card"><div class="grid cols-2"><div><div class="row between"><span class="label">Left to spend</span><span class="hand">${ms.left >= 0 ? "You're doing fine ↘" : 'Over this month'}</span></div><div class="big" style="margin-top:10px">${$money(ms.left)}</div><div class="muted" style="margin-top:4px">of the ${$money(ms.incomeTotal)} that came in this month</div>
           <div class="grid cols-2" style="margin-top:22px"><div><div style="font-size:22px">${$money(ms.spent)}</div><div class="muted">Spent so far</div></div><div><div style="font-size:22px">${$money(ms.billsLeft)}</div><div class="muted">Bills still to pay</div></div></div>
           <div class="ticks" style="margin-top:22px">${Array.from({ length: dim }, (_, i) => `<i class="${i < dayOfMonth ? 'on' : ''}"></i>`).join('')}</div><div class="row between muted" style="margin-top:8px"><span>${dim - dayOfMonth} days to go</span><span>${safe === null ? '' : `Safe to spend today: <b>${$money(safe)}</b>`}</span></div></div>
         <div><div class="label">Spent each month</div><div class="spend-bars" style="margin-top:14px">${months.map(m => `<div class="col ${m.key === key ? 'now' : ''}"><i style="height:${Math.max(4, m.spent / maxSpend * 100)}%"></i><b>${$money(Math.round(m.spent))}</b><small>${L.monthLabel(m.key).slice(0, 3).toUpperCase()}</small></div>`).join('')}</div></div></div></div>
@@ -307,9 +308,9 @@ const PAGES = {
     const cats = L.tripCategorySpend(trip);
     const fmt = iso => L.fromIso(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' });
     return head + `<div class="toolbar"><div class="seg">${trips.map(x => `<button class="${x.id === trip.id ? 'on' : ''}" data-act="open-trip" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div><button class="btn ghost small" data-act="edit-trip" data-id="${trip.id}">Edit trip</button></div>
-      <div class="grid cols-2"><div class="trip-hero"><div><div class="label" style="color:#b5a79a">${s.days > 0 ? 'Upcoming' : s.days <= 0 && t <= trip.end ? 'Happening now' : 'Past trip'}</div><div class="serif" style="font-size:40px;margin-top:10px">${trip.emoji || ''} ${esc(trip.name)}</div><div style="opacity:0.85">${esc(trip.country || '')} · ${fmt(trip.start)} - ${fmt(trip.end)} · ${s.nights} nights</div>
+      <div class="grid cols-2"><div class="trip-hero"><div class="photo-col"><div><div class="cover" style="position:relative">${trip.photo ? `<img class="tripphoto" src="${trip.photo}" alt="">` : `<div class="tripphoto" style="display:grid;place-items:center;font-size:44px">${trip.emoji || '✈️'}</div>`}${photoBtn('trip-photo', `data-id="${trip.id}"`, !!trip.photo)}</div></div><div><div class="label" style="color:#b5a79a">${s.days > 0 ? 'Upcoming' : s.days <= 0 && t <= trip.end ? 'Happening now' : 'Past trip'}</div><div class="serif" style="font-size:40px;margin-top:10px">${trip.emoji || ''} ${esc(trip.name)}</div><div style="opacity:0.85">${esc(trip.country || '')} · ${fmt(trip.start)} - ${fmt(trip.end)} · ${s.nights} nights</div>
           <div class="grid cols-2" style="margin-top:16px"><div class="box"><div class="label" style="color:#b5a79a">Out</div><div style="font-size:26px">${esc(trip.out?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.start)}${trip.out?.ref ? ` · ${esc(trip.out.ref)}` : ''}</div></div><div class="box"><div class="label" style="color:#b5a79a">Home</div><div style="font-size:26px">${esc(trip.home?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.end)}${trip.home?.ref ? ` · ${esc(trip.home.ref)}` : ''}</div></div></div>
-          ${trip.stay ? `<div style="margin-top:14px">🛏️ ${esc(trip.stay)}</div>` : ''}<div style="margin-top:8px">🧾 ${$money(trip.budget || 0)} budget · ${$money(s.spent)} spent so far</div></div>
+          ${trip.stay ? `<div style="margin-top:14px">🛏️ ${esc(trip.stay)}</div>` : ''}<div style="margin-top:8px">🧾 ${$money(trip.budget || 0)} budget · ${$money(s.spent)} spent so far</div></div></div>
           <div style="border-left:1px dashed rgba(255,255,255,0.3);padding-left:20px"><div class="big">${Math.max(0, s.days)}</div><div style="opacity:0.8;margin-top:6px">${s.days > 0 ? 'days to go' : t <= trip.end ? 'days in' : 'days ago'}</div></div></div>
         <div class="card"><div class="row between"><span class="label">Budget</span><span class="muted">${$money(s.spent)} spent of ${$money(trip.budget || 0)}</span></div><div class="big" style="margin-top:10px">${$money(s.left)}</div><div class="muted">left of the ${$money(trip.budget || 0)} you planned</div>
           <div class="ticks" style="margin-top:16px">${Array.from({ length: 36 }, (_, i) => `<i class="${i < Math.round(L.pct(s.spent, trip.budget) / 100 * 36) ? 'on' : ''}"></i>`).join('')}</div>
@@ -333,7 +334,9 @@ const PAGES = {
         <button class="add-link" data-act="year-want" data-id="${sel.id}" style="font-size:17px;padding-left:0">${sel.want ? esc(sel.want) : '<span class="faint">What would make this great? Tap to write it.</span>'}</button>
         <div class="label" style="margin:16px 0 8px">How is it right now?</div><div class="rating">${L.WHEEL_RATINGS.map((r, i) => `<button class="${sel.rating === i ? 'on' : ''}" data-act="year-rate" data-id="${sel.id}" data-v="${i}">${['☹', '😐', '🙂', '😊', '😄'][i]}<div>${r}</div></button>`).join('')}</div>
         <div class="label" style="margin:16px 0 8px">How much does it matter this year?</div><div class="rating">${L.WHEEL_WEIGHTS.map((w, i) => `<button class="${sel.weight === i + 1 ? 'on' : ''}" data-act="year-weight" data-id="${sel.id}" data-v="${i + 1}">${w}</button>`).join('')}</div>
-        <div class="label" style="margin:16px 0 8px">What isn't working?</div><button class="tile" data-act="year-blocker" data-id="${sel.id}" style="min-height:80px;align-items:flex-start">${sel.blocker ? esc(sel.blocker) : '<span class="faint">Tap to note it</span>'}</button></div></div>`;
+        <div class="label" style="margin:16px 0 8px">What isn't working?</div><button class="tile" data-act="year-blocker" data-id="${sel.id}" style="min-height:80px;align-items:flex-start">${sel.blocker ? esc(sel.blocker) : '<span class="faint">Tap to note it</span>'}</button></div></div>
+      <div class="card" style="margin-top:16px"><div class="row between"><span class="label">Vision board <span class="muted" style="letter-spacing:0;text-transform:none;font-size:14px;margin-left:8px">Photos of the year you want. Tap the empty tile to add one.</span></span><span class="hand">${esc(state.year.word || '')}</span></div>
+        <div class="board" style="margin-top:12px">${(state.year.board || []).map((src, i) => `<div class="shot"><img src="${src}" alt=""><button class="x" data-act="board-drop" data-i="${i}">✕</button></div>`).join('')}${(state.year.board || []).length < 12 ? `<button class="add" data-act="board-add">${icon('camera', 22)}<span>Add a photo</span></button>` : ''}</div></div>`;
   },
 
   // ----- Routines -----
@@ -439,8 +442,8 @@ const PAGES = {
     return pageHead('People', 'The ones who matter. Birthdays, how long since you spoke, and what they would love.', `<button class="btn" data-act="edit-person">+ Add someone</button>`) +
       `<div class="grid cols-2" style="margin-bottom:16px"><div class="card"><div class="label">Birthdays coming up</div><div class="list">${birthdays.map(({ p, bd }) => { const age = L.turningAge(p.birthday, now); return `<div class="item"><span class="emoji">🎂</span><div class="grow"><div>${esc(p.name)}${age ? ` turns ${age}` : ''}</div><div class="sub">${L.fromIso(L.isoDate(L.addDays(now, bd))).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${p.gifts ? ` · 🎁 ${esc(p.gifts)}` : ''}</div></div><span class="chip ${bd <= 7 ? 'rose' : 'sand'}">${L.relativeDays(bd)}</span></div>`; }).join('') || '<div class="empty">None in the next two months</div>'}</div></div>
       <div class="card"><div class="label">Time to reach out</div><div class="list">${overdue.map(({ p, ct }) => `<div class="item"><span class="emoji">${p.emoji || '☺'}</span><div class="grow"><div>${esc(p.name)}</div><div class="sub">${ct.label} · you aimed for every ${p.every} days</div></div><button class="btn ghost small" data-act="person-contact" data-id="${p.id}">Spoke today</button></div>`).join('') || '<div class="empty">You are on top of it</div>'}</div></div></div>
-      <div class="grid cols-4">${list.map(({ p, bd, ct }) => `<div class="card person"><div class="top"><span class="emoji">${p.emoji || '☺'}</span><div style="flex:1"><h3 style="font-size:18px">${esc(p.name)}</h3><div class="muted" style="font-size:13px">${esc(p.relation || '')}${bd !== null ? ` · 🎂 ${L.relativeDays(bd).toLowerCase()}` : ''}</div></div><button class="icon-btn" data-act="edit-person" data-id="${p.id}">✎</button></div>
-        <div class="row between"><span class="muted">Last catch-up</span><span class="chip ${ct.over > 0 ? 'rose' : 'green'}">${ct.label}</span></div>${p.note ? `<p class="muted" style="margin:0;font-size:14px">${esc(p.note)}</p>` : ''}${p.gifts ? `<div class="chip yellow">🎁 ${esc(p.gifts)}</div>` : ''}<button class="btn ghost small" data-act="person-contact" data-id="${p.id}" style="align-self:flex-start">Spoke today</button></div>`).join('')}</div>`;
+      <div class="grid cols-4">${list.map(({ p, bd, ct }) => `<div class="card person"><div class="top">${p.photo ? `<img class="avatar" src="${p.photo}" alt="">` : `<span class="emoji">${p.emoji || '☺'}</span>`}<div style="flex:1"><h3 style="font-size:18px">${esc(p.name)}</h3><div class="muted" style="font-size:13px">${esc(p.relation || '')}${bd !== null ? ` · 🎂 ${L.relativeDays(bd).toLowerCase()}` : ''}</div></div><button class="icon-btn" data-act="edit-person" data-id="${p.id}">✎</button></div>
+        <div class="row between"><span class="muted">Last catch-up</span><span class="chip ${ct.over > 0 ? 'rose' : 'green'}">${ct.label}</span></div>${p.note ? `<p class="muted" style="margin:0;font-size:14px">${esc(p.note)}</p>` : ''}${p.gifts ? `<div class="chip yellow">🎁 ${esc(p.gifts)}</div>` : ''}<div class="row"><button class="btn ghost small" data-act="person-contact" data-id="${p.id}">Spoke today</button><button class="icon-btn" data-act="person-photo" data-id="${p.id}" aria-label="Photo">${icon('camera', 18)}</button></div></div>`).join('')}</div>`;
   },
 
   // ----- Settings -----
@@ -452,7 +455,7 @@ const PAGES = {
         <div class="kv"><span>Dim the screen at night<br><span class="sub muted">Shows a big clock from ${esc(s.nightStart)} to ${esc(s.nightEnd)}. Tap to wake.</span></span><button class="switch ${s.nightDim ? 'on' : ''}" data-act="toggle-night" aria-label="Night dim"></button></div><div class="kv"><span>Night hours</span><button class="btn ghost small" data-act="set-night">${esc(s.nightStart)} – ${esc(s.nightEnd)}</button></div>
         <div class="kv"><span>Workouts a week</span><button class="btn ghost small" data-act="set-workout-target">${state.settings.workoutTarget || 3}</button></div>
         <div class="kv"><span>Full screen</span><button class="btn ghost small" data-act="fullscreen">Enter</button></div></div>
-      <div class="card"><div class="label">Your data</div><div class="kv"><span>Saved on this device<br><span class="sub muted">About ${size} KB in the browser's storage</span></span><span class="chip green">Local only</span></div>
+      <div class="card"><div class="label">Your data</div><div class="kv"><span>Saved on this device<br><span class="sub muted">About ${size} KB in the browser's storage, including ${photoCount()} photo${photoCount() === 1 ? '' : 's'}. Browsers allow roughly 5,000 KB.</span></span><span class="chip green">Local only</span></div>
         <div class="kv"><span>Back up<br><span class="sub muted">Copies everything as text you can paste into a file or message.</span></span><button class="btn ghost small" data-act="export">Copy backup</button></div>
         <div class="kv"><span>Restore<br><span class="sub muted">Paste a backup to replace what is here.</span></span><button class="btn ghost small" data-act="import">Paste backup</button></div>
         <div class="kv"><span>Start fresh<br><span class="sub muted">Clears the sample data and leaves empty pages.</span></span><button class="btn ghost small" data-act="reset-empty">Clear all</button></div>
@@ -460,6 +463,7 @@ const PAGES = {
   },
 };
 
+function photoCount() { return state.goals.filter(g => g.photo).length + state.habits.filter(h => h.photo).length + state.trips.filter(t => t.photo).length + state.people.filter(p => p.photo).length + (state.year.board || []).length; }
 function planTile(i) {
   return `<div class="tile ${KIND_COLOR[i.kind] || 'sand'} ${i.done ? 'done' : ''}">${i.kind === 'task' || i.kind === 'bill' ? check(i.done, 'plan-toggle', `data-id="${i.id}"`) : `<span>${{ event: '📅', meal: '🍽️', fun: '🎉' }[i.kind] || '•'}</span>`}<button class="title" data-act="edit-plan" data-id="${i.id}" style="text-align:left">${i.time ? `<span class="time">${fmtTime(i.time)}</span>` : ''}${esc(i.title)}${i.repeat && i.repeat !== 'none' ? ' <span class="faint">↻</span>' : ''}</button></div>`;
 }
@@ -467,11 +471,40 @@ function planTile(i) {
 function goalDetail(g) {
   const p = L.goalProgress(g);
   const steps = g.steps || [];
-  return `<div class="goal-detail" style="margin-top:18px"><div><div class="row"><span class="emoji" style="width:72px;height:72px;font-size:36px;border-radius:16px">${g.emoji || '⚑'}</span><div><h3 style="font-size:22px">${esc(g.title)}</h3><div class="muted">${esc(g.area || 'Life')} · By ${esc(g.by || 'someday')}</div></div></div>
+  return `<div class="goal-detail" style="margin-top:18px"><div><div class="row">${g.photo ? `<img class="avatar" src="${g.photo}" alt="" style="width:72px;height:72px;border-radius:16px">` : `<span class="emoji" style="width:72px;height:72px;font-size:36px;border-radius:16px">${g.emoji || '⚑'}</span>`}<div><h3 style="font-size:22px">${esc(g.title)}</h3><div class="muted">${esc(g.area || 'Life')} · By ${esc(g.by || 'someday')}</div></div></div>
       <div class="row" style="margin-top:18px;align-items:baseline;gap:12px"><span class="big">${g.kind === 'number' ? g.current || 0 : p.done}</span><span class="muted">${g.kind === 'number' ? `of ${g.target || 0} ${esc(g.unit || '')}` : `of ${p.total} steps`}</span></div>${bar(p.pct)}
-      <p class="muted">${esc(g.note || '')}</p><div class="row"><button class="btn ghost small" data-act="edit-goal" data-id="${g.id}">Edit goal</button>${g.kind === 'number' ? `<button class="btn small" data-act="goal-add-progress" data-id="${g.id}">+ Add progress</button>` : ''}<button class="btn ghost small danger-text" data-act="goal-drop" data-id="${g.id}">Remove</button></div></div>
+      <p class="muted">${esc(g.note || '')}</p><div class="row"><button class="btn ghost small photo-btn" data-act="goal-photo" data-id="${g.id}">${icon('camera', 16)} ${g.photo ? 'Change photo' : 'Add a photo'}</button>${g.photo ? `<button class="btn ghost small" data-act="goal-photo-drop" data-id="${g.id}">Remove photo</button>` : ''}<button class="btn ghost small" data-act="edit-goal" data-id="${g.id}">Edit goal</button>${g.kind === 'number' ? `<button class="btn small" data-act="goal-add-progress" data-id="${g.id}">+ Add progress</button>` : ''}<button class="btn ghost small danger-text" data-act="goal-drop" data-id="${g.id}">Remove</button></div></div>
     <div><div class="label">Next steps</div><div class="list">${steps.map(s => `<div class="item ${s.done ? 'done' : ''}">${check(s.done, 'step-toggle', `data-id="${g.id}" data-sid="${s.id}"`)}<div class="grow"><span class="title">${esc(s.text)}</span></div><button class="icon-btn" data-act="step-drop" data-id="${g.id}" data-sid="${s.id}">✕</button></div>`).join('') || '<div class="empty">Break it into a few steps</div>'}</div><form class="row" data-form="goal-step" data-id="${g.id}" style="margin-top:8px"><input name="text" placeholder="+ Add a step" style="flex:1;background:var(--card-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></form></div></div>`;
 }
+
+// ---------- Photos ----------
+// Pick an image from the device, shrink it to ≤ 900px JPEG on a canvas and hand back a data URL. ~40–90 KB each.
+let photoCb = null;
+function pickPhoto(cb) {
+  const input = document.getElementById('photo-input');
+  if (!input) return toast('Photos are not available here');
+  photoCb = cb; input.value = ''; input.click();
+}
+document.getElementById('photo-input')?.addEventListener('change', async ev => {
+  const file = ev.target.files && ev.target.files[0]; if (!file || !photoCb) return;
+  try {
+    const url = await shrinkImage(file, 900);
+    photoCb(url); photoCb = null; save(); render(); toast('Photo added');
+  } catch (e) { log('photo failed', e); toast('Could not read that photo'); }
+});
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src); resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = reject; img.src = src;
+  });
+}
+const photoBtn = (act, data, has) => `<button class="pick" data-act="${act}" ${data} aria-label="${has ? 'Change photo' : 'Add photo'}">${icon('camera', 18)}</button>`;
 
 // ---------- Modal form builder ----------
 function openForm({ title, fields, onSave, onDelete, saveLabel = 'Save' }) {
@@ -738,6 +771,13 @@ const ACT = {
   'edit-person': d => F.person(d.id ? byId(state.people, d.id) : null),
   'person-contact': d => { byId(state.people, d.id).lastContact = today(); save(); render(); },
   'set-workout-target': () => textPrompt('Workouts a week', 'Target', state.settings.workoutTarget || 3, v => { state.settings.workoutTarget = Math.max(1, Number(v) || 3); }, 'number'),
+  'goal-photo': d => pickPhoto(url => { byId(state.goals, d.id).photo = url; }),
+  'goal-photo-drop': d => { delete byId(state.goals, d.id).photo; save(); render(); },
+  'habit-photo': d => pickPhoto(url => { byId(state.habits, d.id).photo = url; }),
+  'trip-photo': d => pickPhoto(url => { byId(state.trips, d.id).photo = url; }),
+  'person-photo': d => pickPhoto(url => { byId(state.people, d.id).photo = url; }),
+  'board-add': () => pickPhoto(url => { (state.year.board = state.year.board || []).push(url); }),
+  'board-drop': d => { state.year.board.splice(Number(d.i), 1); save(); render(); },
   'modal-close': () => closeModal(),
   'modal-close-back': (d, el, ev) => { if (ev.target === el) closeModal(); },
 };

@@ -414,6 +414,7 @@ export function normalizeState(s) {
   for (const k of ['categories', 'income', 'bills', 'spending']) if (!Array.isArray(out.money[k])) out.money[k] = [];
   out.year = out.year && typeof out.year === 'object' ? out.year : { areas: [], word: '' };
   if (!Array.isArray(out.year.areas)) out.year.areas = [];
+  if (!Array.isArray(out.year.board)) out.year.board = [];
   out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
   if (!Array.isArray(out.reset.items)) out.reset.items = [];
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
