@@ -42,6 +42,17 @@ The tablet only needs a browser and a URL. Pick one way to host the files, then 
 
 ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 1280×800 or 1920×1200 landscape screen. The layout is tuned for 1280×800 first and scales up from there.
 
+## Looks
+
+Settings → Look switches between four complete themes, each with its own type, surfaces and shape language, not just colours:
+
+- **Graphite** (default): near-black glass panels over a fine grid, Space Grotesk, JetBrains Mono for every figure, one ice-blue accent with a soft glow on progress.
+- **Frost**: light frosted glass over soft colour fields, Manrope, pill buttons, gradient progress.
+- **Mono**: editorial. No cards, hairline rules and 2px section bars, Archivo in tight uppercase, mono numbers, a single signal orange.
+- **Cream**: the warm paper planner with Instrument Serif headings and a handwritten accent.
+
+Themes live in `styles.css` under `:root[data-theme=…]`; everything else reads CSS variables, so a new theme is one block.
+
 ## Photos
 
 Goals, habits, trips and people can carry a photo, and Your year has a vision board. Tap the camera, pick a picture from the tablet, and it is shrunk to about 900 px and stored with the rest of the data on the device (roughly 40 to 90 KB each; browsers allow about 5 MB in total, Settings shows the count). In Fully Kiosk Browser turn on *Web Content → Enable file uploads* so the picker opens. Photos are included in backups.

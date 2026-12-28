@@ -8,6 +8,8 @@ const log = (...a) => { try { if (localStorage.getItem('homehub.debug')) console
 
 // ---------- State ----------
 let state = loadState();
+function applyTheme() { document.documentElement.dataset.theme = state.settings.theme || 'graphite'; }
+applyTheme();
 const ui = {
   route: 'home',
   anchor: new Date(),            // plan / meals week anchor
@@ -114,7 +116,7 @@ function celebrate() {
   let c = document.getElementById('confetti');
   if (!c) { c = document.createElement('canvas'); c.id = 'confetti'; document.body.appendChild(c); }
   c.width = innerWidth; c.height = innerHeight;
-  const ctx = c.getContext('2d'); const colors = ['#b9cfe2', '#e8ac9c', '#f3efd8', '#7a9a6b', '#3b2a1f', '#f1e3e0'];
+  const ctx = c.getContext('2d'); const colors = (getComputedStyle(document.documentElement).getPropertyValue('--confetti') || '#b9cfe2, #e8ac9c').split(',').map(x => x.trim()).filter(Boolean);
   const parts = Array.from({ length: 70 }, () => ({ x: c.width / 2 + (Math.random() - 0.5) * 120, y: c.height * 0.55, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 6, r: 4 + Math.random() * 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, col: colors[Math.floor(Math.random() * colors.length)] }));
   const t0 = performance.now();
   const tick = now => {
@@ -308,10 +310,10 @@ const PAGES = {
     const cats = L.tripCategorySpend(trip);
     const fmt = iso => L.fromIso(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long' });
     return head + `<div class="toolbar"><div class="seg">${trips.map(x => `<button class="${x.id === trip.id ? 'on' : ''}" data-act="open-trip" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div><button class="btn ghost small" data-act="edit-trip" data-id="${trip.id}">Edit trip</button></div>
-      <div class="grid cols-2"><div class="trip-hero"><div class="photo-col"><div><div class="cover" style="position:relative">${trip.photo ? `<img class="tripphoto" src="${trip.photo}" alt="">` : `<div class="tripphoto" style="display:grid;place-items:center;font-size:44px">${trip.emoji || '✈️'}</div>`}${photoBtn('trip-photo', `data-id="${trip.id}"`, !!trip.photo)}</div></div><div><div class="label" style="color:#b5a79a">${s.days > 0 ? 'Upcoming' : s.days <= 0 && t <= trip.end ? 'Happening now' : 'Past trip'}</div><div class="serif" style="font-size:40px;margin-top:10px">${trip.emoji || ''} ${esc(trip.name)}</div><div style="opacity:0.85">${esc(trip.country || '')} · ${fmt(trip.start)} - ${fmt(trip.end)} · ${s.nights} nights</div>
-          <div class="grid cols-2" style="margin-top:16px"><div class="box"><div class="label" style="color:#b5a79a">Out</div><div style="font-size:26px">${esc(trip.out?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.start)}${trip.out?.ref ? ` · ${esc(trip.out.ref)}` : ''}</div></div><div class="box"><div class="label" style="color:#b5a79a">Home</div><div style="font-size:26px">${esc(trip.home?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.end)}${trip.home?.ref ? ` · ${esc(trip.home.ref)}` : ''}</div></div></div>
+      <div class="grid cols-2"><div class="trip-hero"><div class="photo-col"><div><div class="cover" style="position:relative">${trip.photo ? `<img class="tripphoto" src="${trip.photo}" alt="">` : `<div class="tripphoto" style="display:grid;place-items:center;font-size:44px">${trip.emoji || '✈️'}</div>`}${photoBtn('trip-photo', `data-id="${trip.id}"`, !!trip.photo)}</div></div><div><div class="label" style="color:var(--side-ink-2)">${s.days > 0 ? 'Upcoming' : s.days <= 0 && t <= trip.end ? 'Happening now' : 'Past trip'}</div><div class="serif" style="font-size:40px;margin-top:10px">${trip.emoji || ''} ${esc(trip.name)}</div><div style="opacity:0.85">${esc(trip.country || '')} · ${fmt(trip.start)} - ${fmt(trip.end)} · ${s.nights} nights</div>
+          <div class="grid cols-2" style="margin-top:16px"><div class="box"><div class="label" style="color:var(--side-ink-2)">Out</div><div style="font-size:26px">${esc(trip.out?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.start)}${trip.out?.ref ? ` · ${esc(trip.out.ref)}` : ''}</div></div><div class="box"><div class="label" style="color:var(--side-ink-2)">Home</div><div style="font-size:26px">${esc(trip.home?.time || '—')}</div><div style="opacity:0.8">✈ ${fmt(trip.end)}${trip.home?.ref ? ` · ${esc(trip.home.ref)}` : ''}</div></div></div>
           ${trip.stay ? `<div style="margin-top:14px">🛏️ ${esc(trip.stay)}</div>` : ''}<div style="margin-top:8px">🧾 ${$money(trip.budget || 0)} budget · ${$money(s.spent)} spent so far</div></div></div>
-          <div style="border-left:1px dashed rgba(255,255,255,0.3);padding-left:20px"><div class="big">${Math.max(0, s.days)}</div><div style="opacity:0.8;margin-top:6px">${s.days > 0 ? 'days to go' : t <= trip.end ? 'days in' : 'days ago'}</div></div></div>
+          <div style="border-left:1px dashed var(--side-line);padding-left:20px"><div class="big">${Math.max(0, s.days)}</div><div style="opacity:0.8;margin-top:6px">${s.days > 0 ? 'days to go' : t <= trip.end ? 'days in' : 'days ago'}</div></div></div>
         <div class="card"><div class="row between"><span class="label">Budget</span><span class="muted">${$money(s.spent)} spent of ${$money(trip.budget || 0)}</span></div><div class="big" style="margin-top:10px">${$money(s.left)}</div><div class="muted">left of the ${$money(trip.budget || 0)} you planned</div>
           <div class="ticks" style="margin-top:16px">${Array.from({ length: 36 }, (_, i) => `<i class="${i < Math.round(L.pct(s.spent, trip.budget) / 100 * 36) ? 'on' : ''}"></i>`).join('')}</div>
           <div class="grid cols-2" style="gap:0 24px;margin-top:8px">${(trip.categories || []).map(c => { const x = cats[c.id] || { budget: c.budget, spent: 0 }; const left = x.budget - x.spent; return `<div class="cat-row"><span class="emoji">${c.emoji || '•'}</span><span>${esc(c.name)}</span><span class="chip ${left < 0 ? 'rose' : 'green'}">${left < 0 ? `${$money(-left)} over` : `${$money(left)} left`}</span>${bar(L.pct(x.spent, x.budget), left < 0)}</div>`; }).join('')}</div></div></div>
@@ -450,7 +452,7 @@ const PAGES = {
   settings() {
     const s = state.settings;
     const size = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch { return 0; } })();
-    return pageHead('Settings', 'This hub lives on this tablet. Back it up now and then.') + `<div class="settings-grid">
+    return pageHead('Settings', 'This hub lives on this tablet. Back it up now and then.') + `<div class="card" style="margin-bottom:16px"><div class="label">Look</div><div class="themes">${L.THEMES.map(t => `<button class="theme-opt ${state.settings.theme === t.id ? 'on' : ''}" data-act="set-theme" data-v="${t.id}"><div class="sw" style="background:${t.sw[1]}"><div class="a" style="background:${t.sw[0]}"></div><div class="b"><i style="background:${t.sw[2]}"></i><i style="background:${t.sw[3]}"></i></div></div><div class="nm">${t.name}<small>${t.blurb}</small></div></button>`).join('')}</div></div><div class="settings-grid">
       <div class="card"><div class="label">Household</div><div class="kv"><span>Greeting name</span><button class="btn ghost small" data-act="set-name">${esc(s.name || 'our home')}</button></div><div class="kv"><span>Currency symbol</span><button class="btn ghost small" data-act="set-currency">${esc(cur())}</button></div>
         <div class="kv"><span>Dim the screen at night<br><span class="sub muted">Shows a big clock from ${esc(s.nightStart)} to ${esc(s.nightEnd)}. Tap to wake.</span></span><button class="switch ${s.nightDim ? 'on' : ''}" data-act="toggle-night" aria-label="Night dim"></button></div><div class="kv"><span>Night hours</span><button class="btn ghost small" data-act="set-night">${esc(s.nightStart)} – ${esc(s.nightEnd)}</button></div>
         <div class="kv"><span>Workouts a week</span><button class="btn ghost small" data-act="set-workout-target">${state.settings.workoutTarget || 3}</button></div>
@@ -737,15 +739,16 @@ const ACT = {
   'year-want': d => { const a = byId(state.year.areas, d.id); textPrompt(`${a.emoji} ${a.name}`, 'What would make this great this year?', a.want, v => { a.want = v; }); },
   'year-blocker': d => { const a = byId(state.year.areas, d.id); textPrompt(`${a.emoji} ${a.name}`, "What isn't working?", a.blocker, v => { a.blocker = v; }); },
   'year-word': () => textPrompt('Word of the year', 'One word to steer by', state.year.word, v => { state.year.word = v; }),
+  'set-theme': d => { state.settings.theme = d.v; applyTheme(); save(); lastRoute = null; render(); },
   'set-name': () => textPrompt('Greeting name', 'Shown on the home page', state.settings.name, v => { state.settings.name = v; }),
   'set-currency': () => textPrompt('Currency symbol', '$, £, €…', cur(), v => { state.money.currency = v || '$'; }),
   'set-night': () => openForm({ title: 'Night hours', fields: [{ type: 'row', fields: [{ k: 'a', label: 'Dim from', type: 'time', value: state.settings.nightStart }, { k: 'b', label: 'Wake at', type: 'time', value: state.settings.nightEnd }] }], onSave: o => { state.settings.nightStart = o.a; state.settings.nightEnd = o.b; } }),
   'toggle-night': () => { state.settings.nightDim = !state.settings.nightDim; save(); render(); nightTick(); },
   fullscreen: () => { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => toast('Full screen is not allowed here')); },
   export: () => { const text = JSON.stringify(state); const done = () => toast('Backup copied. Paste it somewhere safe.'); navigator.clipboard?.writeText(text).then(done).catch(() => showBackupText(text)); },
-  import: () => openForm({ title: 'Restore a backup', fields: [{ k: 'text', label: 'Paste the backup text', type: 'textarea' }], saveLabel: 'Restore', onSave: o => { try { state = L.parseBackup(o.text); toast('Restored'); } catch (e) { toast(e.message); } } }),
-  'reset-empty': () => openForm({ title: 'Clear everything?', fields: [{ k: 'ok', label: 'Yes, clear all data on this tablet', type: 'checkbox' }], saveLabel: 'Clear', onSave: o => { if (o.ok) { state = emptyState(new Date()); toast('Cleared'); } } }),
-  'reset-seed': () => openForm({ title: 'Load the sample data?', fields: [{ k: 'ok', label: 'Yes, replace what is here with the sample', type: 'checkbox' }], saveLabel: 'Load', onSave: o => { if (o.ok) { state = seedState(new Date()); toast('Sample loaded'); } } }),
+  import: () => openForm({ title: 'Restore a backup', fields: [{ k: 'text', label: 'Paste the backup text', type: 'textarea' }], saveLabel: 'Restore', onSave: o => { try { state = L.parseBackup(o.text); applyTheme(); toast('Restored'); } catch (e) { toast(e.message); } } }),
+  'reset-empty': () => openForm({ title: 'Clear everything?', fields: [{ k: 'ok', label: 'Yes, clear all data on this tablet', type: 'checkbox' }], saveLabel: 'Clear', onSave: o => { if (o.ok) { const theme = state.settings.theme; state = emptyState(new Date()); state.settings.theme = theme; toast('Cleared'); } } }),
+  'reset-seed': () => openForm({ title: 'Load the sample data?', fields: [{ k: 'ok', label: 'Yes, replace what is here with the sample', type: 'checkbox' }], saveLabel: 'Load', onSave: o => { if (o.ok) { const theme = state.settings.theme; state = seedState(new Date()); state.settings.theme = theme; toast('Sample loaded'); } } }),
   'edit-routine': d => F.routine(d.id ? byId(state.routines, d.id) : null),
   'routine-step': d => { const r = byId(state.routines, d.id); r.log = L.toggleRoutineStep(r, today(), d.sid); save(); render(); },
   'edit-project': d => F.project(d.id ? byId(state.projects, d.id) : null),

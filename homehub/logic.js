@@ -418,6 +418,15 @@ export function normalizeState(s) {
   out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
   if (!Array.isArray(out.reset.items)) out.reset.items = [];
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
-  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, ...(out.settings || {}) };
+  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', ...(out.settings || {}) };
+  if (!THEMES.some(t => t.id === out.settings.theme)) out.settings.theme = 'graphite';
   return out;
 }
+
+// ---------- Themes ----------
+export const THEMES = [
+  { id: 'graphite', name: 'Graphite', blurb: 'Dark glass over a fine grid. Mono numbers.', sw: ['#0b0d10', '#171a1f', '#74d4ff', '#e9edf2'] },
+  { id: 'frost', name: 'Frost', blurb: 'Light frosted glass over soft colour.', sw: ['#ffffffaa', '#eef2f7', '#4f7fe0', '#141a24'] },
+  { id: 'mono', name: 'Mono', blurb: 'Editorial hairlines, one signal colour.', sw: ['#111111', '#f7f7f5', '#f2572b', '#111111'] },
+  { id: 'cream', name: 'Cream', blurb: 'Warm paper planner. Serif headings.', sw: ['#1e1109', '#efebe4', '#b9cfe2', '#2a1b12'] },
+];
