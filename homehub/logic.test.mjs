@@ -406,3 +406,164 @@ test('lumRange: trims the extremes and reads black and white correctly', () => {
   assert.equal(L.lumRange([]), null);
   assert.equal(+L.luminance(255, 255, 255).toFixed(3), 1);
 });
+
+// ---------- Voice ----------
+const T = '2026-12-29'; // a Tuesday
+
+test('cleanTranscript drops Whisper noise tags and stray punctuation', () => {
+  assert.equal(L.cleanTranscript(' [BLANK_AUDIO] '), '');
+  assert.equal(L.cleanTranscript(' Add milk to the list. (coughs) '), 'Add milk to the list.');
+  assert.equal(L.cleanTranscript(', hello   there -'), 'hello there');
+  assert.equal(L.cleanTranscript(null), '');
+});
+
+test('splitItems splits on commas and "and", tidies articles and duplicates', () => {
+  assert.deepEqual(L.splitItems('milk, eggs and some butter.'), ['Milk', 'Eggs', 'Butter']);
+  assert.deepEqual(L.splitItems('bread and also a lemon'), ['Bread', 'Lemon']);
+  assert.deepEqual(L.splitItems('Milk and milk'), ['Milk']);
+  assert.deepEqual(L.splitItems(''), []);
+});
+
+test('extractWhen finds days and times and leaves a clean title', () => {
+  assert.deepEqual(L.extractWhen('dentist tomorrow at 3', T), { title: 'Dentist', date: '2026-12-30', time: '15:00' });
+  assert.deepEqual(L.extractWhen('call Mum on Friday', T), { title: 'Call Mum', date: '2027-01-01', time: '' });
+  assert.deepEqual(L.extractWhen('run club on Tuesday at 7 am', T), { title: 'Run club', date: '2027-01-05', time: '07:00' }, 'a weekday that is today means next week');
+  assert.deepEqual(L.extractWhen('dinner with Sam at seven in the evening', T), { title: 'Dinner with Sam', date: null, time: '19:00' });
+  assert.deepEqual(L.extractWhen('lunch at noon the day after tomorrow', T), { title: 'Lunch', date: '2026-12-31', time: '12:00' });
+  assert.deepEqual(L.extractWhen('school pickup at 3:30pm today', T), { title: 'School pickup', date: T, time: '15:30' });
+  assert.deepEqual(L.extractWhen('bins out tonight', T), { title: 'Bins out', date: T, time: '' });
+  assert.deepEqual(L.extractWhen('standup at 9', T), { title: 'Standup', date: null, time: '09:00' }, 'hours from 8 with no am/pm stay as said');
+  assert.deepEqual(L.extractWhen('pay at the counter', T), { title: 'Pay at the counter', date: null, time: '' }, '"at" without a number is not a time');
+  assert.deepEqual(L.extractWhen('midnight feast at 12 am', T).time, '00:00');
+});
+
+test('parseVoiceCommand routes grocery, note, plan and inbox', () => {
+  let p = L.parseVoiceCommand('Add milk to the grocery list.', T);
+  assert.equal(p.kind, 'grocery'); assert.deepEqual(p.items, ['Milk']);
+  p = L.parseVoiceCommand('Groceries: eggs, butter and bread', T);
+  assert.deepEqual(p.items, ['Eggs', 'Butter', 'Bread']);
+  p = L.parseVoiceCommand("we're out of coffee", T);
+  assert.deepEqual(p.items, ['Coffee']);
+  p = L.parseVoiceCommand('Put oranges on the shopping list', T);
+  assert.deepEqual(p.items, ['Oranges']);
+  p = L.parseVoiceCommand('Note the wifi password is on the fridge.', T);
+  assert.equal(p.kind, 'note'); assert.equal(p.body, 'The wifi password is on the fridge');
+  p = L.parseVoiceCommand('Remember that the plumber comes Thursday', T);
+  assert.equal(p.kind, 'note'); assert.equal(p.body, 'The plumber comes Thursday');
+  p = L.parseVoiceCommand('Remind me to call Mum on Friday', T);
+  assert.deepEqual(p, { kind: 'plan', text: 'Remind me to call Mum on Friday', title: 'Call Mum', date: '2027-01-01', time: '' });
+  p = L.parseVoiceCommand('Plan dentist tomorrow at 3.', T);
+  assert.equal(p.kind, 'plan'); assert.equal(p.title, 'Dentist'); assert.equal(p.date, '2026-12-30'); assert.equal(p.time, '15:00');
+  p = L.parseVoiceCommand('Add swimming to the plan', T);
+  assert.equal(p.kind, 'plan'); assert.equal(p.title, 'Swimming'); assert.equal(p.date, T);
+  p = L.parseVoiceCommand('Dinner with Sam at 7 tomorrow', T);
+  assert.equal(p.kind, 'plan', 'a time or day with no verb still reads as a plan'); assert.equal(p.title, 'Dinner with Sam'); assert.equal(p.time, '19:00');
+  p = L.parseVoiceCommand('Okay, plan: book the car service', T);
+  assert.equal(p.kind, 'plan'); assert.equal(p.title, 'Book the car service'); assert.equal(p.date, T);
+  p = L.parseVoiceCommand('Maybe we should repaint the hallway', T);
+  assert.deepEqual(p, { kind: 'inbox', text: 'Maybe we should repaint the hallway' });
+  assert.equal(L.parseVoiceCommand('[BLANK_AUDIO]', T).kind, 'none');
+});
+
+test('voicePayload follows the chosen kind even when the words suggest another', () => {
+  assert.deepEqual(L.voicePayload('grocery', 'Remind me to buy milk and eggs', T), { kind: 'grocery', items: ['Remind me to buy milk', 'Eggs'] });
+  assert.deepEqual(L.voicePayload('grocery', 'add milk to the grocery list', T), { kind: 'grocery', items: ['Milk'] });
+  assert.deepEqual(L.voicePayload('note', 'the gate code is 4411.', T), { kind: 'note', body: 'The gate code is 4411' });
+  assert.deepEqual(L.voicePayload('plan', 'haircut on Saturday at 10', T), { kind: 'plan', title: 'Haircut', date: '2027-01-02', time: '10:00' });
+  assert.deepEqual(L.voicePayload('plan', 'tidy the shed', T), { kind: 'plan', title: 'Tidy the shed', date: T, time: '' });
+  assert.deepEqual(L.voicePayload('inbox', ' Think about a holiday. ', T), { kind: 'inbox', text: 'Think about a holiday.' });
+});
+
+test('normalizeState adds voice settings and rejects an unknown model', () => {
+  const s = L.normalizeState({ version: 1 });
+  assert.deepEqual(s.settings.voice, { model: 'tiny', serverUrl: '', speak: true });
+  assert.deepEqual(s.settings.assistant, { url: '', key: '' });
+  const t = L.normalizeState({ version: 1, settings: { voice: { model: 'huge', serverUrl: 'http://pi:8790/transcribe' } } });
+  assert.equal(t.settings.voice.model, 'tiny'); assert.equal(t.settings.voice.serverUrl, 'http://pi:8790/transcribe');
+  assert.equal(L.voiceModel('base').repo, 'onnx-community/whisper-base.en');
+  assert.equal(L.voiceModel('nope').id, 'tiny');
+});
+
+// ---------- Assistant ----------
+test('assistantContext is compact, photo-free and scoped to the next two weeks', () => {
+  const s = L.normalizeState(seedState(new Date(2026, 11, 29)));
+  s.goals[0].photo = 'data:image/jpeg;base64,AAAA'; s.settings.wallpaperPhoto = 'data:image/jpeg;base64,BBBB';
+  const c = L.assistantContext(s, '2026-12-29', new Date(2026, 11, 29, 9, 5));
+  assert.equal(c.today, '2026-12-29'); assert.equal(c.weekday, 'Tue'); assert.equal(c.time, '09:05');
+  assert.ok(!JSON.stringify(c).includes('base64'), 'no photos go to the assistant');
+  assert.ok(!('left' in c) && !JSON.stringify(c).includes('"left"'), 'the money left figure is not sent');
+  assert.ok(c.plan.every(p => p.date >= '2026-12-28' && p.date <= '2027-01-12'));
+  assert.ok(c.habits.length && c.habits.every(h => 'id' in h && 'doneToday' in h && 'streak' in h));
+  assert.ok(c.grocery.length && c.budgets.length && c.chores.length && c.people.length);
+  assert.ok(c.chores.every(x => typeof x.status === 'string'));
+  assert.ok(JSON.stringify(c).length < 40000, 'stays well under a model context');
+});
+
+test('applyAssistantActions applies good actions, skips bad ones, never mutates the input', () => {
+  const s0 = L.normalizeState(emptyState(new Date(2026, 11, 29)));
+  s0.habits.push({ id: 'h1', name: 'Water', emoji: '💧', cadence: 'Every day', why: '', days: [] });
+  s0.plan.push({ id: 'p1', title: 'Dentist', date: '2026-12-30', time: '15:00', kind: 'event', repeat: 'none', done: false });
+  s0.grocery.push({ id: 'g1', name: 'Milk', qty: '', got: false, emoji: '🛒' });
+  s0.chores.push({ id: 'c1', name: 'Bins out', emoji: '🗑️', every: 7, lastDone: '2026-12-20', who: 'Sam' });
+  s0.money.categories = [{ id: 'food', name: 'Food', emoji: '🍽️', budget: 250 }];
+  s0.money.bills.push({ id: 'b1', month: '2026-12', name: 'Internet', amount: 40, due: '2026-12-30', paid: false });
+  s0.goals.push({ id: 'go1', title: 'Read', kind: 'steps', steps: [{ id: 'st1', text: 'Pick a book', done: false }] });
+  s0.goals.push({ id: 'go2', title: 'Save', kind: 'number', current: 10, target: 100, unit: 'saved', steps: [] });
+  s0.routines.push({ id: 'r1', name: 'Morning', steps: [{ id: 'rs1', text: 'Stretch' }], log: {} });
+  s0.projects.push({ id: 'pj1', name: 'Shed', status: 'active', tasks: [] });
+  s0.people.push({ id: 'pe1', name: 'Mum', every: 7, lastContact: '2026-12-01' });
+  const before = JSON.stringify(s0);
+  const r = L.applyAssistantActions(s0, [
+    { op: 'grocery.add', items: ['Eggs', 'butter'] },
+    { op: 'grocery.got', id: 'g1' },
+    { op: 'plan.update', id: 'p1', date: '2027-01-04', time: '10:30' },
+    { op: 'plan.add', title: 'Call the plumber', date: '2026-12-30' },
+    { op: 'plan.add', title: '' },
+    { op: 'habit.tick', id: 'h1' },
+    { op: 'habit.tick', id: 'nope' },
+    { op: 'chore.done', id: 'c1' },
+    { op: 'bill.paid', id: 'b1' },
+    { op: 'spending.add', amount: 12.5, what: 'Bread', category: 'Food' },
+    { op: 'spending.add', amount: -3 },
+    { op: 'goal.step', goalId: 'go1', stepId: 'st1' },
+    { op: 'goal.progress', id: 'go2', current: 40 },
+    { op: 'routine.step', routineId: 'r1', stepId: 'rs1' },
+    { op: 'meal.set', date: '2026-12-29', slot: 'dinner', title: 'Tacos' },
+    { op: 'project.task', projectId: 'pj1', text: 'Buy screws' },
+    { op: 'person.contact', id: 'pe1' },
+    { op: 'note.add', body: 'Gate code 4411' },
+    { op: 'inbox.add', text: 'Think about a holiday' },
+    { op: 'format.disk' },
+    'garbage',
+  ], '2026-12-29');
+  assert.equal(JSON.stringify(s0), before, 'input untouched');
+  assert.deepEqual(r.skipped, ['plan.add', 'habit.tick', 'spending.add', 'format.disk', 'unknown']);
+  const s = r.state;
+  assert.deepEqual(s.grocery.map(g => g.name), ['Milk', 'Eggs', 'butter']); assert.equal(s.grocery[0].got, true);
+  assert.equal(s.plan.find(p => p.id === 'p1').date, '2027-01-04'); assert.equal(s.plan.find(p => p.id === 'p1').time, '10:30');
+  assert.equal(s.plan.length, 2); assert.equal(s.plan[1].title, 'Call the plumber'); assert.equal(s.plan[1].kind, 'task');
+  assert.deepEqual(s.habits[0].days, ['2026-12-29']);
+  assert.equal(s.chores[0].lastDone, '2026-12-29');
+  assert.equal(s.money.bills[0].paid, true);
+  assert.equal(s.money.spending.length, 1); assert.equal(s.money.spending[0].category, 'food'); assert.equal(s.money.spending[0].month, '2026-12');
+  assert.equal(s.goals[0].steps[0].done, true); assert.equal(s.goals[1].current, 40);
+  assert.deepEqual(s.routines[0].log['2026-12-29'], ['rs1']);
+  assert.equal(L.mealFor(s.meals, '2026-12-29', 'dinner').title, 'Tacos');
+  assert.equal(s.projects[0].tasks[0].text, 'Buy screws');
+  assert.equal(s.people[0].lastContact, '2026-12-29');
+  assert.equal(s.notes[0].body, 'Gate code 4411'); assert.equal(s.inbox[0].text, 'Think about a holiday');
+  assert.equal(r.applied.length, 16);
+  assert.ok(r.applied[0].startsWith('Added Eggs, butter'));
+  // Undo-style flags
+  const r2 = L.applyAssistantActions(s, [{ op: 'habit.tick', id: 'h1', on: false }, { op: 'plan.done', id: 'p1', done: true }, { op: 'routine.step', routineId: 'r1', stepId: 'rs1', done: false }], '2026-12-29');
+  assert.deepEqual(r2.state.habits[0].days, []); assert.equal(r2.state.plan[0].done, true); assert.equal(r2.state.routines[0].log['2026-12-29'], undefined);
+  // Future ticks are refused
+  assert.deepEqual(L.applyAssistantActions(s, [{ op: 'habit.tick', id: 'h1', date: '2027-01-01' }], '2026-12-29').skipped, ['habit.tick']);
+});
+
+test('parseAssistantReply accepts ok payloads and explains bad ones', () => {
+  assert.deepEqual(L.parseAssistantReply({ ok: true, say: ' Done. ', actions: [{ op: 'inbox.add', text: 'x' }] }), { say: 'Done.', actions: [{ op: 'inbox.add', text: 'x' }] });
+  assert.deepEqual(L.parseAssistantReply({ ok: true }), { say: '', actions: [] });
+  assert.throws(() => L.parseAssistantReply({ ok: false, error: 'bad key' }), /bad key/);
+  assert.throws(() => L.parseAssistantReply('nope'), /JSON/);
+});

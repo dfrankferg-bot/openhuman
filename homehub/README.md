@@ -9,7 +9,9 @@ Pages, grouped as in the sidebar:
 - **Vision**: **Your year** (life wheel: rate each area, pick focus areas, word of the year), **Goals** (cards with steps or a number target), **Bucket list**.
 - **Self-care**: **Challenges** (30-day style daily tasks), **Workouts** (week strip, minutes, four-week bars), **Meals** (week grid plus grocery list).
 - **Lifestyle**: **Money** (left to spend, safe-to-spend today, six-month bars, budgets, bills, money in), **Library** (books, shows, films, podcasts: up next / in progress / finished with ratings), **Learning** (courses and skills with lesson counts), **Travel** (countdown, trip budget by category, to do, packing), **Household** (chores on a rhythm: tick and the clock restarts), **People** (birthdays coming up, who to reach out to, gift ideas).
-- **Settings**: look (theme), greeting, currency, clock format, night dim hours, workouts-a-week target, full screen, backup, restore, clear, reload sample.
+- **Settings**: look (theme), greeting, currency, clock format, night dim hours, workouts-a-week target, full screen, voice and assistant, backup, restore, clear, reload sample.
+
+There is a microphone in the top bar: speak to dictate into any field, or say what to add ("add milk to the grocery list", "remind me to call Mum on Friday"). Speech is turned into text on the tablet itself. With the optional assistant connected, you can ask questions and give instructions in plain words. See **Voice** below and `VOICE.md`.
 
 Every delete (a task, a grocery item, a goal, a photo) shows an Undo toast for seven seconds instead of asking first. Every tap target is at least 44px, text and controls meet WCAG 2.2 AA contrast in all four themes, icon buttons have accessible names, modals trap focus, and the night overlay wakes on any key or tap.
 
@@ -72,6 +74,22 @@ The tablet polls the bridge every 15 minutes (and when the page comes back into 
 
 Why not Google's normal sign-in: OAuth tokens expire hourly and a kiosk that nobody is signed into would keep prompting. The bridge never needs re-authorising.
 
+## Voice
+
+Tap the microphone next to "Catch a thought" (or the one in any form's title bar), speak, and tap it again. The recording is turned into text **on the tablet** by OpenAI's Whisper running in the browser (`voice.js`, via transformers.js); no audio ever leaves the device, and after the first use it works offline. The browser's own speech recognition is not used because it sends audio to Google and does not work in Fully Kiosk. `VOICE.md` compares the private routes and explains the choice.
+
+What happens to the words:
+
+1. **A text field was selected**: the words are typed into it at the caret. That is how you fill in forms by voice.
+2. **Assistant connected** (Settings → Assistant): the words and a compact, photo-free copy of the planner go to your own Apps Script bridge (`google-bridge/Assistant.gs`), which asks Claude. It answers aloud and can add or change anything (plan, grocery, habits, chores, bills, meals, notes, goals, routines, projects, people, workouts, challenges). Every change is checked against the hub's own lists before it is applied and shows an Undo.
+3. **Otherwise** a small built-in parser proposes an action in a confirmation sheet: grocery items ("add eggs and butter to the shopping list"), a sticky note ("note the gate code is 4411"), a plan item with day and time ("dentist tomorrow at 3", "remind me to call Mum on Friday"), or the inbox for anything else.
+
+Settings → Voice chooses the speech model (**Tiny**, about 41 MB, the default for the ApoloSign; **Base**, about 77 MB, hears better and takes about twice as long), downloads it ahead of time, turns spoken replies on or off (the tablet's own offline voice), and optionally points the hub at a whisper server on your home network for speed (`VOICE.md` has a fifteen-line server and the mixed-content note).
+
+**Tablet side, one time, in Fully Kiosk Browser**: Settings → **Web Content Settings → Enable Microphone Access** must be on, and Android itself must grant Fully the microphone (Android Settings → Apps → Fully Kiosk Browser → Permissions → Microphone → Allow). The first tap on the mic shows the browser's permission prompt once; allow it. The first use also downloads the model, about a minute on home wifi, with progress shown in the toast. Expect a few seconds of "working out what you said" on the tablet's CPU; a laptop is near-instant. The page must be served over HTTPS (GitHub Pages is) or from `localhost`, or browsers refuse the microphone.
+
+To check the model on a device with no microphone, set `localStorage.setItem('homehub.debug','1')`, reload, and run `homehubVoice.transcribeUrl('<url of a short wav/mp3>')` in the console.
+
 ## Photos
 
 Goals, habits, trips and people can carry a photo, and Your year has a vision board. Tap the camera, pick a picture from the tablet, and it is shrunk to about 900 px and stored with the rest of the data on the device (roughly 40 to 90 KB each; browsers allow about 5 MB in total, Settings shows the count). In Fully Kiosk Browser turn on *Web Content → Enable file uploads* so the picker opens. Photos are included in backups.
@@ -91,10 +109,13 @@ Goals, habits, trips and people can carry a photo, and Your year has a vision bo
 | `index.html` | Shell: sidebar, main area, modal root, toast, night overlay |
 | `styles.css` | Theme tokens and all layout |
 | `app.js` | State, storage, routing by `#hash`, page renderers, forms, actions, clock and night dim |
-| `logic.js` | Pure helpers (dates, money, habit counts, budgets, challenge progress, wheel geometry, backup validation) |
+| `logic.js` | Pure helpers (dates, money, habit counts, budgets, challenge progress, wheel geometry, backup validation, voice command parsing, assistant actions) |
 | `seed.js` | Sample household data generated relative to today, plus an empty state |
 | `icons.js` | Line icons for the sidebar and buttons |
+| `voice.js` | Microphone recording, on-device Whisper via transformers.js, optional LAN speech server |
 | `google-bridge/Code.gs` | Apps Script that serves your Google events as JSON for the hub |
+| `google-bridge/Assistant.gs` | Apps Script that asks Claude what to say and do with what you said, holding your API key |
+| `VOICE.md` | Why voice is on-device, the LAN-server alternative, and what the words can do |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline cache and home-screen install |
 | `logic.test.mjs` | Unit tests for `logic.js` and the seed (`npm test`, needs Node 20+) |
 

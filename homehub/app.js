@@ -2,6 +2,7 @@
 import * as L from './logic.js';
 import { seedState, emptyState } from './seed.js';
 import { icon } from './icons.js';
+import * as V from './voice.js';
 
 const STORAGE_KEY = 'homehub.v1';
 const log = (...a) => { try { if (localStorage.getItem('homehub.debug')) console.debug('[homehub]', ...a); } catch { /* ignore */ } };
@@ -102,11 +103,13 @@ function render() {
   main.innerHTML = `
     <header class="topbar">
       <form class="capture" data-form="capture"><span class="muted">${icon('pencil', 18)}</span><input id="capture-input" placeholder="Catch a thought - sort it later" aria-label="Catch a thought" autocomplete="off" enterkeyhint="done"></form>
+      <button type="button" class="icon-btn mic" data-act="voice" aria-label="Speak to the hub" aria-pressed="false" title="Speak: say what to add, or dictate into a field">${icon('mic', 20)}</button>
       ${state.inbox.length ? `<a class="btn ghost small" href="#home" data-act="go" data-route="home">${icon('inbox', 16)} Inbox ${state.inbox.length}</a>` : ''}
       <div class="topclock"><b id="side-time">${clockText(new Date())}</b><span>${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
     </header>
     <div class="page ${entering && !reducedMotion() ? 'enter' : ''}">${page()}</div>`;
   if (entering) { main.scrollTop = 0; log('route enter: scroll reset', ui.route); }
+  if (ui.route === 'settings') refreshVoiceStatus();
   if (entering && !reducedMotion()) {
     // Staggered rise (open-ui: Eimi / Duolingo stat cards) and rolling numbers (Duolingo streak counter).
     main.querySelectorAll('.page.enter .card, .page.enter .day, .page.enter .sticky, .page.enter .trip-hero, .page.enter .home-hero > *').forEach((el, i) => { el.style.animationDelay = `${Math.min(i, 6) * 24}ms`; });
@@ -502,6 +505,24 @@ const PAGES = {
           <li><b>Deploy → New deployment → Web app</b>. Execute as <b>Me</b>, who has access <b>Anyone</b>. Approve the permissions when asked (it only reads calendars).</li>
           <li>Copy the web app URL ending in <b>/exec</b>, tap <b>Connect</b> here, and paste the URL and your secret.</li></ol>
           <p class="muted">The tablet then polls it every 15 minutes. Anyone with the URL and secret can read your events, so keep them private; redeploy with a new secret if they leak. Events cannot be changed from the hub.</p></details>`; })()}</div>
+      <!--VOICE--><div class="card" style="grid-column:1 / -1"><h2 class="label">Voice</h2>
+        ${(() => { const v = s.voice || {}; const m = L.voiceModel(v.model); return `<div class="kv"><span>Speak to the hub<br><span class="sub muted">Tap the microphone in the top bar. Speech becomes text on this tablet; no recording leaves it. <span id="voice-status">Checking the speech model…</span></span></span><span class="row"><button class="btn ghost small" data-act="voice-download">Download now</button><button class="btn ghost small" data-act="voice-clear">Remove</button></span></div>
+        <div class="kv"><span>Speech model<br><span class="sub muted">${esc(m.blurb)}</span></span><div class="seg">${L.VOICE_MODELS.map(x => `<button class="${m.id === x.id ? 'on' : ''}" data-act="set-voice-model" data-v="${x.id}" aria-pressed="${m.id === x.id}">${x.name}</button>`).join('')}</div></div>
+        <div class="kv"><span>Speak replies aloud<br><span class="sub muted">Uses the tablet's own voice, which works offline.</span></span><button class="switch ${v.speak !== false ? 'on' : ''}" data-act="toggle-speak" role="switch" aria-checked="${v.speak !== false}" aria-label="Speak replies aloud"></button></div>
+        <div class="kv"><span>Speech server (optional)<br><span class="sub muted">${v.serverUrl ? `Recordings go to ${esc(v.serverUrl)} on your home network instead of being transcribed here.` : 'For a faster result on a slow tablet, point the hub at a whisper server on your own network. VOICE.md explains.'}</span></span><button class="btn ghost small" data-act="voice-server">${v.serverUrl ? 'Change' : 'Set up'}</button></div>
+        <details class="howto"><summary>Tablet set-up (Fully Kiosk Browser), one time</summary><ol>
+          <li>Fully Kiosk: <b>Settings → Web Content Settings → Enable Microphone Access</b>: on.</li>
+          <li>Android: <b>Settings → Apps → Fully Kiosk Browser → Permissions → Microphone</b>: Allow.</li>
+          <li>Back in the hub, tap the mic once. Allow the permission prompt, wait for the model to download (about a minute on wifi, once), then say “add milk to the grocery list”.</li></ol>
+          <p class="muted">With a text field selected, the mic types what you say into it. Without one, the hub works out what to add and shows it first, or asks the assistant below when one is connected.</p></details>`; })()}</div>
+      <!--ASSISTANT--><div class="card" style="grid-column:1 / -1"><h2 class="label">Assistant</h2>
+        ${(() => { const a = s.assistant || {}; const on = !!(a.url && a.key); return `<div class="kv"><span>Talk to the hub with Claude<br><span class="sub muted">${on ? 'Connected. Ask questions (“what is on tomorrow?”) or give instructions (“move the dentist to Monday”, “tick water”). Your words and a copy of the planner go to your own bridge script, which asks Claude. Every change shows an Undo.' : 'Ask questions and make changes in plain words. Needs a small bridge script in your Google account holding your Anthropic key; without it the mic still adds items on its own.'}</span></span><span class="row">${on ? `<span class="chip green">Connected</span><button class="btn ghost small" data-act="assistant-ask">Try by typing</button><button class="btn ghost small" data-act="assistant-setup">Change</button><button class="btn ghost small" data-act="assistant-disconnect">Disconnect</button>` : `<button class="btn small" data-act="assistant-setup">Connect</button>`}</span></div>
+        <details class="howto"><summary>How to connect (one-time, about five minutes)</summary><ol>
+          <li>On a computer, open <b>script.google.com</b> signed in to your Google account and start a <b>New project</b>.</li>
+          <li>Replace the code with <b>homehub/google-bridge/Assistant.gs</b> from the repository. Set <b>SECRET</b> to a long phrase and <b>ANTHROPIC_API_KEY</b> to a key from console.anthropic.com.</li>
+          <li><b>Deploy → New deployment → Web app</b>. Execute as <b>Me</b>, who has access <b>Anyone</b>.</li>
+          <li>Copy the URL ending in <b>/exec</b>, tap <b>Connect</b> here, and paste the URL and your secret.</li></ol>
+          <p class="muted">Anyone with the URL and secret could spend your API credit, so keep them private. Photos and the money figures are never sent; the rest of the planner is, so Claude can answer about it.</p></details>`; })()}</div>
       <div class="card"><h2 class="label">Your data</h2><div class="kv"><span>Saved on this device<br><span class="sub muted">About ${size} KB in the browser's storage, including ${photoCount()} photo${photoCount() === 1 ? '' : 's'}. Browsers allow roughly 5,000 KB.</span></span><span class="chip green">Local only</span></div>
         <div class="kv"><span>Back up<br><span class="sub muted">Copies everything as text you can paste into a file or message.</span></span><button class="btn ghost small" data-act="export">Copy backup</button></div>
         <div class="kv"><span>Restore<br><span class="sub muted">Paste a backup to replace what is here.</span></span><button class="btn ghost small" data-act="import">Paste backup</button></div>
@@ -576,7 +597,7 @@ const photoBtn = (act, data, has) => `<button class="pick" data-act="${act}" ${d
 function openForm({ title, fields, onSave, onDelete, saveLabel = 'Save' }) {
   const root = document.getElementById('modal-root');
   const mid = 'm_' + Math.random().toString(36).slice(2, 7);
-  root.innerHTML = `<div class="modal-back" data-act="modal-close-back" role="dialog" aria-modal="true" aria-labelledby="${mid}"><form class="modal" data-form="modal"><h2 id="${mid}">${title}</h2>
+  root.innerHTML = `<div class="modal-back" data-act="modal-close-back" role="dialog" aria-modal="true" aria-labelledby="${mid}"><form class="modal" data-form="modal"><div class="modal-head"><h2 id="${mid}">${title}</h2><button type="button" class="icon-btn mic" data-act="modal-mic" aria-label="Dictate into the selected field" aria-pressed="false" title="Dictate">${icon('mic', 20)}</button></div>
     ${fields.map(f => f.type === 'row' ? `<div class="field-row">${f.fields.map(fieldHtml).join('')}</div>` : fieldHtml(f)).join('')}
     <div class="actions">${onDelete ? '<button type="button" class="btn ghost" data-act="modal-delete">Delete</button>' : ''}<div class="right"><button type="button" class="btn ghost" data-act="modal-close">Cancel</button><button type="submit" class="btn">${saveLabel}</button></div></div></form></div>`;
   const form = root.querySelector('form');
@@ -761,6 +782,21 @@ const F = {
 
 // ---------- Actions ----------
 const ACT = {
+  // Voice and the assistant (see voice.js, VOICE.md)
+  voice: (d, el) => voiceTap(el),
+  'modal-mic': (d, el) => voiceTap(el),
+  'set-voice-model': d => { state.settings.voice.model = d.v; save(); render(); },
+  'voice-download': async () => { const m = L.voiceModel(state.settings.voice.model); toast(`Downloading the ${m.name} speech model…`, null, '', 180000); try { await V.loadModel(m.repo, msg => toast(msg, null, '', 180000)); toast('Speech model ready. Tap the mic and try it.'); } catch (e) { log('model download failed', e); toast(voiceError(e)); } render(); },
+  'voice-clear': async () => { await V.clearModelCache(); toast('Speech model removed from this device'); render(); },
+  'voice-server': () => textPrompt('Speech server URL', 'Leave empty to transcribe on this tablet. See VOICE.md.', state.settings.voice.serverUrl || '', v => { state.settings.voice.serverUrl = v.trim(); toast(v.trim() ? 'Recordings now go to your speech server' : 'Transcribing on this tablet'); }),
+  'toggle-speak': () => { state.settings.voice.speak = !state.settings.voice.speak; save(); render(); if (state.settings.voice.speak) speak('Replies will be spoken aloud.'); },
+  'assistant-setup': () => openForm({ title: 'Connect the assistant', fields: [
+      { type: 'note', value: 'Paste the web app URL of your Assistant.gs deployment (ends in /exec) and the SECRET you set in it. Your words and a copy of the planner go to your script, which asks Claude; the key stays in your Google account.' },
+      { k: 'url', label: 'Bridge URL', value: state.settings.assistant.url || '', required: true, placeholder: 'https://script.google.com/macros/s/…/exec' },
+      { k: 'key', label: 'Secret', value: state.settings.assistant.key || '', required: true },
+    ], saveLabel: 'Connect', onSave: o => { const url = o.url.trim(); if (!L.validBridgeUrl(url)) { toast('That is not an Apps Script web app URL. It should end in /exec.'); return; } state.settings.assistant = { url, key: o.key.trim() }; toast('Assistant connected. Tap the mic and ask it something.'); } }),
+  'assistant-disconnect': () => { state.settings.assistant = { url: '', key: '' }; save(); render(); toast('Assistant disconnected. The mic still works on this tablet alone.'); },
+  'assistant-ask': () => textPrompt('Ask the hub', 'Type what you would say out loud', '', v => { if (v.trim()) askAssistant(v.trim()); }),
   go: d => go(d.route),
   'plan-shift': d => { ui.anchor = L.addDays(ui.anchor, (ui.planView === 'day' && ui.route === 'plan' ? 1 : 7) * Number(d.n)); render(); },
   'plan-today': () => { ui.anchor = new Date(); render(); },
@@ -918,6 +954,153 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.live) save(); });
 
+// ---------- Voice: record → text on the tablet → dictate, parse, or ask the assistant ----------
+// voice.js owns the microphone and the speech model; this block owns the buttons, toasts and what happens to the words.
+const voice = { recording: false, busy: false, handle: null, target: null, button: null };
+const TEXT_TYPES = ['text', 'search', 'url', 'tel', 'email', ''];
+function fieldTarget(el) {
+  if (!el || !el.isConnected) return null;
+  if (el.tagName === 'TEXTAREA') return el;
+  if (el.tagName === 'INPUT' && TEXT_TYPES.includes(el.type || '')) return el;
+  return null;
+}
+function insertAtCaret(el, text) {
+  const start = el.selectionStart ?? el.value.length; const end = el.selectionEnd ?? start;
+  const before = el.value.slice(0, start); const after = el.value.slice(end);
+  const lead = before && !/\s$/.test(before) ? ' ' : ''; const tail = after && !/^\s/.test(after) ? ' ' : '';
+  el.value = before + lead + text + tail + after;
+  const pos = (before + lead + text).length; try { el.setSelectionRange(pos, pos); } catch { /* not every input type allows it */ }
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.focus({ preventScroll: true });
+}
+function micError(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Microphone not allowed. In Fully Kiosk: Settings → Web Content Settings → Enable Microphone Access, then allow the microphone for Fully in Android Settings → Apps.';
+  if (n === 'NotFoundError') return 'No microphone found on this device.';
+  if (n === 'NotReadableError') return 'The microphone is busy in another app.';
+  return `Could not start the microphone: ${(e && e.message) || e}`;
+}
+function voiceError(e) {
+  const m = String((e && e.message) || e);
+  if (/Speech server/i.test(m)) return m;
+  if (/Failed to fetch|NetworkError|load failed|import/i.test(m)) return 'Could not load the speech model. The first use needs wifi to download it (about a minute); after that it works offline.';
+  return `Voice: ${m}`;
+}
+function setMic(btn, cls) { if (!btn || !btn.isConnected) return; btn.classList.remove('rec', 'busy'); if (cls) btn.classList.add(cls); btn.setAttribute('aria-pressed', String(cls === 'rec')); btn.setAttribute('aria-label', cls === 'rec' ? 'Stop listening' : btn.dataset.act === 'modal-mic' ? 'Dictate into the selected field' : 'Speak to the hub'); if (cls !== 'rec') btn.style.removeProperty('--lvl'); }
+async function voiceTap(btn) {
+  if (voice.recording) return voiceStop();
+  if (voice.busy) return toast('Still working on the last one…');
+  if (!V.voiceSupported()) return toast('This browser cannot record. In Fully Kiosk, turn on Web Content Settings → Enable Microphone Access.');
+  // The mic button's pointerdown is prevented below, so the field that had focus still has it.
+  voice.target = fieldTarget(document.activeElement);
+  const modal = btn.closest('.modal');
+  if (!voice.target && modal) voice.target = fieldTarget(modal.querySelector('textarea, input:not([type=checkbox]):not([type=date]):not([type=time]):not([type=number]):not([type=range])'));
+  try {
+    voice.button = btn;
+    voice.handle = await V.startRecording({ onLevel: lvl => { if (btn.isConnected) btn.style.setProperty('--lvl', lvl.toFixed(2)); }, onAutoStop: () => voiceStop() });
+  } catch (e) { log('mic failed', e); voice.button = null; voice.target = null; return toast(micError(e), null, '', 9000); }
+  voice.recording = true; setMic(btn, 'rec');
+  const assistantOn = !!(state.settings.assistant.url && state.settings.assistant.key);
+  toast(voice.target ? 'Listening… say what to type, then tap the mic again' : assistantOn ? 'Listening… ask or tell the hub anything, then tap the mic again' : 'Listening… say what to add, then tap the mic again', null, '', 60000);
+  log('voice start', { dictation: !!voice.target, assistant: assistantOn });
+}
+async function voiceStop() {
+  if (!voice.recording || !voice.handle) return;
+  voice.recording = false; voice.busy = true;
+  const btn = voice.button; const target = voice.target; voice.target = null; setMic(btn, 'busy');
+  toast('Working out what you said…', null, '', 180000);
+  try {
+    const blob = await voice.handle.stop(); voice.handle = null;
+    const vs = state.settings.voice || {};
+    const raw = await V.transcribe(blob, { serverUrl: (vs.serverUrl || '').trim(), modelRepo: L.voiceModel(vs.model).repo }, msg => toast(msg, null, '', 180000));
+    const text = L.cleanTranscript(raw);
+    log('voice heard', JSON.stringify(text));
+    if (!text) { toast("Didn't catch that. Try again, a little closer to the tablet."); return; }
+    if (target && target.isConnected) { insertAtCaret(target, text); toast(`Heard: “${text}”`, null, '', 4000); return; }
+    if (state.settings.assistant.url && state.settings.assistant.key) return askAssistant(text);
+    voiceSheet(text);
+  } catch (e) { log('voice failed', e); toast(voiceError(e), null, '', 9000); }
+  finally { voice.busy = false; setMic(btn, null); }
+}
+/** No assistant: a small parser proposes an action and the sheet lets the person fix the words or the target first. */
+function voiceSheet(text) {
+  const p = L.parseVoiceCommand(text, today());
+  const kind = p.kind === 'none' ? 'inbox' : p.kind;
+  const prefDate = p.kind === 'plan' ? p.date : today(); const prefTime = p.kind === 'plan' ? p.time : '';
+  const preview = p.kind === 'grocery' ? `Grocery items: ${p.items.join(', ')}` : p.kind === 'plan' ? `Plan: ${p.title}${p.time ? ' at ' + fmtTime(p.time) : ''}, ${L.relativeDays(L.daysUntil(p.date, new Date())).toLowerCase()}` : p.kind === 'note' ? `Note: ${p.body}` : '';
+  openForm({ title: 'You said', fields: [
+    { k: 'text', label: 'Words (fix any the tablet misheard)', type: 'textarea', value: text },
+    { k: 'kind', label: 'Do what with it', type: 'select', value: kind, options: L.VOICE_KINDS },
+    { type: 'row', fields: [{ k: 'date', label: 'Day (plan only)', type: 'date', value: prefDate }, { k: 'time', label: 'Time (plan only)', type: 'time', value: prefTime }] },
+    ...(preview ? [{ type: 'note', value: preview }] : []),
+  ], saveLabel: 'Add', onSave: o => applyVoice(o, prefDate, prefTime) });
+}
+function applyVoice(o, prefDate, prefTime) {
+  const pay = L.voicePayload(o.kind, o.text, today());
+  log('voice apply', pay);
+  if (pay.kind === 'grocery') {
+    if (!pay.items.length) return toast('Nothing to add');
+    const ids = pay.items.map(name => { const id = L.uid('gr'); state.grocery.push({ id, name, qty: '', got: false, emoji: '🛒' }); return id; });
+    toast(`${L.plural(ids.length, 'item')} added to the grocery list`, () => { state.grocery = state.grocery.filter(g => !ids.includes(g.id)); save(); render(); });
+  } else if (pay.kind === 'note') {
+    const id = L.uid('n'); state.notes.push({ id, at: today(), title: '', body: pay.body, color: 'yellow', pinned: false });
+    toast('Note added', () => { state.notes = state.notes.filter(n => n.id !== id); save(); render(); });
+  } else if (pay.kind === 'plan') {
+    const date = o.date && o.date !== prefDate ? o.date : (pay.date || o.date || today());
+    const time = o.time !== prefTime ? (o.time || '') : (pay.time || '');
+    const id = L.uid('p'); state.plan.push({ id, done: false, title: pay.title, date, time, kind: 'task', repeat: 'none' });
+    toast(`Planned: ${pay.title}, ${L.relativeDays(L.daysUntil(date, new Date())).toLowerCase()}${time ? ' at ' + fmtTime(time) : ''}`, () => { state.plan = state.plan.filter(x => x.id !== id); save(); render(); });
+  } else {
+    state.inbox.push({ id: L.uid('ib'), text: pay.text, at: new Date().toISOString() });
+    toast(ui.route === 'home' ? 'Caught. It is in your inbox below.' : 'Caught. Sort it from the Home page.');
+  }
+}
+/** Assistant connected: send the words and a compact copy of the planner to the household's bridge, apply what comes back, speak the reply. */
+let assistantBusy = false;
+async function askAssistant(text) {
+  const a = state.settings.assistant || {};
+  if (!a.url || !a.key) return voiceSheet(text);
+  if (assistantBusy) return toast('Still thinking about the last one…');
+  assistantBusy = true; toast('Asking…', null, '', 60000);
+  const started = Date.now();
+  try {
+    const context = L.assistantContext(state, today());
+    const res = await fetch(a.url, { method: 'POST', redirect: 'follow', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: a.key, text, context }) });
+    const raw = await res.text();
+    let data; try { data = JSON.parse(raw); } catch { throw new Error(res.ok ? 'The bridge did not return JSON. Check the deployment is a Web app set to Anyone.' : `The bridge answered ${res.status}.`); }
+    const reply = L.parseAssistantReply(data);
+    const r = L.applyAssistantActions(state, reply.actions, today());
+    const backup = JSON.stringify(state);
+    if (r.applied.length) { state = r.state; applyTheme(); save(); render(); }
+    const say = reply.say || (r.applied.length ? r.applied.join('. ') + '.' : 'Nothing to change.');
+    log('assistant', `${Date.now() - started} ms`, { say, applied: r.applied, skipped: r.skipped });
+    speak(say);
+    toast(say, r.applied.length ? () => { state = L.normalizeState(JSON.parse(backup)); applyTheme(); save(); render(); speak('Undone.'); } : null, 'Undo', Math.min(20000, Math.max(5000, 3000 + say.length * 60)));
+  } catch (e) {
+    log('assistant failed', e);
+    const msg = /bad key/i.test(e.message) ? 'The secret does not match the bridge script.' : /Failed to fetch|NetworkError|load failed/i.test(e.message) ? 'Could not reach the assistant bridge. Check wifi, and that the deployment is set to Anyone.' : e.message;
+    toast(`Assistant: ${msg}`, null, '', 9000);
+  } finally { assistantBusy = false; }
+}
+/** The tablet's own text-to-speech (Android's engine, offline). Nothing is sent anywhere. */
+function speak(text) {
+  try {
+    if (state.settings.voice.speak === false || !window.speechSynthesis || !text) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; u.lang = navigator.language || 'en';
+    speechSynthesis.speak(u);
+  } catch (e) { log('speak failed', e); }
+}
+// Keep focus in the field when the mic is tapped, so dictation knows where to type.
+document.addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('.icon-btn.mic')) ev.preventDefault(); });
+document.addEventListener('mousedown', ev => { if (ev.target.closest && ev.target.closest('.icon-btn.mic')) ev.preventDefault(); });
+// Settings page: say whether the speech model is already on this device.
+function refreshVoiceStatus() {
+  const el = document.getElementById('voice-status'); if (!el) return;
+  V.modelCached(L.voiceModel(state.settings.voice.model).repo).then(ok => { const again = document.getElementById('voice-status'); if (again) again.textContent = ok ? 'The speech model is downloaded on this device.' : 'Not downloaded yet: the first use fetches it (needs wifi, about a minute).'; });
+}
+// Debug hook: with homehub.debug set, transcribe an audio URL from the console to check the model without a microphone.
+try { if (localStorage.getItem('homehub.debug')) window.homehubVoice = { transcribeUrl: (url) => V.transcribeUrl(url, { serverUrl: (state.settings.voice.serverUrl || '').trim(), modelRepo: L.voiceModel(state.settings.voice.model).repo }, m => log(m)), ask: askAssistant, parse: t => L.parseVoiceCommand(t, today()) }; } catch { /* ignore */ }
+
 // ---------- Google Calendar sync ----------
 // The bridge is a Google Apps Script web app in the household's own account (see google-bridge/Code.gs).
 // Read-only; polled every N minutes; the last good result is kept so Plan still shows events offline.
@@ -946,10 +1129,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------- Toast, clock, night mode ----------
 let toastTimer;
-function toast(msg, undo, actionLabel = 'Undo') {
+function toast(msg, undo, actionLabel = 'Undo', ms = 0) {
   const el = document.getElementById('toast'); el.textContent = msg;
   if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = actionLabel; b.addEventListener('click', () => { undo(); el.classList.remove('show'); }); el.appendChild(b); }
-  el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), undo ? 7000 : 2600);
+  el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms || (undo ? 7000 : 2600));
 }
 /** Run a destructive change with an Undo toast: the whole state is snapshotted first. */
 function undoable(label, fn) {

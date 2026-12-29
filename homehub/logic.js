@@ -420,6 +420,9 @@ export function normalizeState(s) {
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
   out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, glass: 'medium', wallpaper: 'none', wallpaperPhoto: '', wallpaperDim: 45, screensaverAfter: 0, screensaverMode: 'clock', google: { url: '', key: '', every: 15 }, ...(out.settings || {}) };
   out.settings.google = { url: '', key: '', every: 15, ...(out.settings.google || {}) };
+  out.settings.voice = { model: 'tiny', serverUrl: '', speak: true, ...(out.settings.voice || {}) };
+  out.settings.assistant = { url: '', key: '', ...(out.settings.assistant || {}) };
+  if (!VOICE_MODELS.some(m => m.id === out.settings.voice.model)) out.settings.voice.model = 'tiny';
   out.gcal = out.gcal && typeof out.gcal === 'object' ? out.gcal : { events: [], fetchedAt: null, error: null, calendars: [] };
   if (!Array.isArray(out.gcal.events)) out.gcal.events = [];
   if (!THEMES.some(t => t.id === out.settings.theme)) out.settings.theme = 'graphite';
@@ -583,4 +586,201 @@ export function syncStatus(g, now = new Date()) {
   if (!g.fetchedAt) return { state: 'pending', label: 'Connecting…' };
   const mins = Math.round((now - new Date(g.fetchedAt)) / 60000);
   return { state: mins > 60 ? 'stale' : 'ok', label: mins < 1 ? 'Synced just now' : mins < 60 ? `Synced ${mins} min ago` : `Last synced ${Math.round(mins / 60)} h ago` };
+}
+
+// ---------- Voice ----------
+// Speech is turned into text on the tablet (or on a server the household runs); these helpers only deal with the words.
+
+export const VOICE_MODELS = [
+  { id: 'tiny', name: 'Tiny', blurb: 'About 41 MB. Fast enough for a cheap tablet; mishears names now and then.', repo: 'onnx-community/whisper-tiny.en' },
+  { id: 'base', name: 'Base', blurb: 'About 77 MB. Hears better, takes about twice as long.', repo: 'onnx-community/whisper-base.en' },
+];
+export function voiceModel(id) { return VOICE_MODELS.find(m => m.id === id) || VOICE_MODELS[0]; }
+
+/** What the confirmation sheet can do with the words, in the order offered. */
+export const VOICE_KINDS = [['inbox', 'Catch it in the inbox'], ['plan', 'Add to the plan'], ['grocery', 'Add to the grocery list'], ['note', 'Make a sticky note']];
+
+/** Tidy raw Whisper output: drop its silence and noise tags, collapse spaces, trim stray punctuation. '' when nothing was said. */
+export function cleanTranscript(raw) {
+  let t = String(raw || '').replace(/\[[^\]]*\]|\((?:[^)]*)\)/g, ' ');
+  t = t.replace(/\s+/g, ' ').trim();
+  t = t.replace(/^[\s,.;:!?-]+|[\s,;:-]+$/g, '').trim();
+  return t;
+}
+const cap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const stripEnd = s => String(s || '').replace(/[\s.!?]+$/, '').trim();
+
+/** "milk, eggs and butter" → ['Milk', 'Eggs', 'Butter']. Drops articles, duplicates and empties. */
+export function splitItems(text) {
+  const out = [];
+  for (const part of stripEnd(text).split(/\s*(?:,|;|\band\b|\bplus\b|\balso\b|\band also\b)\s*/i)) {
+    const item = cap(part.replace(/^(?:some|a|an|the|more)\s+/i, '').replace(/[.!?]+$/, '').trim());
+    if (item && !out.some(x => x.toLowerCase() === item.toLowerCase())) out.push(item);
+  }
+  return out;
+}
+
+const WEEKDAY_WORDS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const HOUR_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+
+/**
+ * Pull a day and a time out of a spoken sentence and return what is left as the title.
+ * Days: today, tonight, tomorrow, the day after tomorrow, a weekday (the next one; a weekday that is today means next week).
+ * Times: "at 3", "at 3:30 pm", "at seven in the evening", "at noon". An hour from 1 to 7 with no am/pm is taken as afternoon or evening.
+ */
+export function extractWhen(text, todayIso) {
+  let s = ` ${stripEnd(text)} `; let date = null; let time = '';
+  const today = fromIso(todayIso);
+  const dm = /\b(?:(on|this|next)\s+)?(today|tonight|this evening|the day after tomorrow|day after tomorrow|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.exec(s);
+  if (dm) {
+    const w = dm[2].toLowerCase();
+    if (w === 'today' || w === 'tonight' || w === 'this evening') date = todayIso;
+    else if (w === 'tomorrow') date = isoDate(addDays(today, 1));
+    else if (w.endsWith('day after tomorrow')) date = isoDate(addDays(today, 2));
+    else { const target = WEEKDAY_WORDS.indexOf(w); const cur = (today.getDay() + 6) % 7; let diff = (target - cur + 7) % 7; if (diff === 0) diff = 7; date = isoDate(addDays(today, diff)); }
+    s = s.replace(dm[0], ' ');
+  }
+  const tm = /\b(?:at|@|around|about|from)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|o'clock|in the morning|in the afternoon|in the evening|at night|tonight)?\b/i.exec(s);
+  const nm = !tm && /\b(?:at\s+)?(noon|midday|midnight)\b/i.exec(s);
+  if (tm) {
+    let h = HOUR_WORDS[tm[1].toLowerCase()] ?? Number(tm[1]); const min = tm[2] ? Number(tm[2]) : 0; const mer = (tm[3] || '').toLowerCase();
+    if (/^a/.test(mer) || mer === 'in the morning') { if (h === 12) h = 0; }
+    else if (/^p/.test(mer) || /afternoon|evening|night/.test(mer)) { if (h < 12) h += 12; }
+    else if (h >= 1 && h <= 7) h += 12;
+    if (h >= 0 && h <= 23 && min >= 0 && min <= 59) { time = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`; s = s.replace(tm[0], ' '); }
+  } else if (nm) {
+    time = /midnight/i.test(nm[1]) ? '00:00' : '12:00'; s = s.replace(nm[0], ' ');
+  }
+  const title = cap(s.replace(/\s+/g, ' ').trim().replace(/^(?:on|at|for|to|,|\.)\s+/i, '').replace(/[\s,]+(?:on|at|for)$/i, '').replace(/[\s,.]+$/, '').trim());
+  return { title, date, time };
+}
+
+/**
+ * Turn a spoken sentence into a proposed hub action. The sheet in app.js lets the person change it before it is saved.
+ *   grocery: "add milk to the grocery list", "groceries: eggs and butter", "we need bread"
+ *   note:    "note the wifi password is on the fridge", "remember to …"
+ *   plan:    "plan dentist tomorrow at 3", "remind me to call Mum on Friday", or any sentence with a day or a time in it
+ *   inbox:   everything else, like a caught thought
+ */
+export function parseVoiceCommand(raw, todayIso) {
+  const text = cleanTranscript(raw);
+  if (!text) return { kind: 'none', text: '' };
+  const body = stripEnd(text).replace(/^(?:please|hey|ok|okay|hub|home hub)[\s,]+/i, '');
+  let m;
+  if ((m = /^(?:(?:add|put|get)\s+(.+?)\s+(?:to|on|onto|in)\s+(?:the\s+|my\s+|our\s+)?(?:grocery|groceries|shopping)(?:\s+list)?|(?:grocery|groceries|shopping)(?:\s+list)?[:,]?\s+(.+)|(?:we need|we're out of|we are out of|out of|buy|need to buy|don't forget to buy)\s+(.+))$/i.exec(body))) {
+    return { kind: 'grocery', text, items: splitItems(m[1] || m[2] || m[3]) };
+  }
+  if ((m = /^(?:note to self|note|remember|write down|jot down)[:,]?\s+(?:that\s+)?(.+)$/i.exec(body))) return { kind: 'note', text, body: cap(m[1]) };
+  m = /^(?:(?:plan|schedule|remind me to|remind me|book|add to (?:the |my |our )?(?:plan|planner|calendar))[:,]?\s+(.+)|add\s+(.+?)\s+to\s+(?:the\s+|my\s+|our\s+)?(?:plan|planner|calendar))$/i.exec(body);
+  const when = extractWhen(m ? (m[1] || m[2]) : body, todayIso);
+  if (m || when.date || when.time) return { kind: 'plan', text, title: when.title || cap(body), date: when.date || todayIso, time: when.time };
+  return { kind: 'inbox', text };
+}
+
+/** Build what to save for a chosen kind from the (possibly edited) words. Used when the sheet is confirmed. */
+export function voicePayload(kind, text, todayIso) {
+  const t = cleanTranscript(text);
+  const p = parseVoiceCommand(t, todayIso);
+  if (kind === 'grocery') return { kind, items: p.kind === 'grocery' ? p.items : splitItems(t) };
+  if (kind === 'note') return { kind, body: p.kind === 'note' ? p.body : cap(stripEnd(t)) };
+  if (kind === 'plan') { const w = p.kind === 'plan' ? p : extractWhen(t, todayIso); return { kind, title: w.title || cap(stripEnd(t)), date: w.date || todayIso, time: w.time || '' }; }
+  return { kind: 'inbox', text: t };
+}
+
+// ---------- Assistant: an AI behind a bridge the household runs (see google-bridge/Assistant.gs) ----------
+// The hub sends the words plus this compact, photo-free picture of the planner; the assistant answers with
+// something to say and a list of small, typed actions, which applyAssistantActions() checks and applies.
+
+/** What the assistant gets to read. Ids are included so its actions can point at things; photos and the money "left" figure are not. */
+export function assistantContext(s, todayIso, now = new Date()) {
+  const t = fromIso(todayIso);
+  const from = isoDate(addDays(t, -1)); const until = isoDate(addDays(t, 14));
+  const mk = monthKey(t); const week = weekDays(t).map(isoDate);
+  const short = (x, n = 160) => String(x || '').slice(0, n);
+  const money = s.money || { categories: [], bills: [] };
+  const spend = categorySpend(money, mk);
+  return {
+    today: todayIso, weekday: WEEKDAYS[(t.getDay() + 6) % 7], time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    household: (s.settings && s.settings.name) || '', currency: money.currency || '$',
+    inbox: (s.inbox || []).map(i => ({ id: i.id, text: short(i.text) })),
+    plan: (s.plan || []).filter(p => p.date >= from && p.date <= until).map(p => ({ id: p.id, title: p.title, date: p.date, time: p.time || '', kind: p.kind || 'task', done: !!p.done, repeat: p.repeat || 'none' })),
+    calendar: ((s.gcal && s.gcal.events) || []).filter(e => e.date >= from && e.date <= until).map(e => ({ title: e.title, date: e.date, time: e.time || '', calendar: e.calendar || 'Google' })),
+    habits: (s.habits || []).map(h => ({ id: h.id, name: h.name, doneToday: (h.days || []).includes(todayIso), streak: habitStreak(h, todayIso) })),
+    routines: (s.routines || []).map(r => ({ id: r.id, name: r.name, steps: (r.steps || []).map(st => ({ id: st.id, text: st.text, doneToday: routineDone(r, todayIso).includes(st.id) })) })),
+    grocery: (s.grocery || []).map(g => ({ id: g.id, name: g.name, qty: g.qty || '', got: !!g.got })),
+    meals: (s.meals || []).filter(m => week.includes(m.date)).map(m => ({ id: m.id, date: m.date, slot: m.slot, title: m.title })),
+    notes: (s.notes || []).map(n => ({ id: n.id, title: n.title || '', body: short(n.body) })),
+    goals: (s.goals || []).map(g => ({ id: g.id, title: g.title, kind: g.kind || 'steps', progress: goalProgress(g).label, current: g.current, target: g.target, unit: g.unit || '', steps: (g.steps || []).map(st => ({ id: st.id, text: st.text, done: !!st.done })) })),
+    projects: (s.projects || []).map(p => ({ id: p.id, name: p.name, status: p.status || '', tasks: (p.tasks || []).map(x => ({ id: x.id, text: x.text, done: !!x.done })) })),
+    chores: (s.chores || []).map(c => ({ id: c.id, name: c.name, who: c.who || '', every: c.every, status: choreStatus(c, todayIso).label })),
+    bills: (money.bills || []).filter(b => b.month === mk).map(b => ({ id: b.id, name: b.name, amount: b.amount, due: b.due, paid: !!b.paid })),
+    budgets: (money.categories || []).map(c => ({ id: c.id, name: c.name, budget: c.budget, spent: (spend[c.id] || {}).spent || 0 })),
+    people: (s.people || []).map(p => ({ id: p.id, name: p.name, relation: p.relation || '', birthdayInDays: nextBirthday(p.birthday, t), lastContact: p.lastContact || null })),
+    challenges: (s.challenges || []).map(c => ({ id: c.id, name: c.name, todayTask: challengeTaskFor(c, todayIso), doneToday: (c.done || []).includes(todayIso) })),
+    workouts: (s.workouts || []).filter(w => week.includes(w.date)).map(w => ({ id: w.id, date: w.date, title: w.title, done: !!w.done })),
+    bucket: (s.bucket || []).map(b => ({ id: b.id, text: b.title || b.text || '', done: !!b.done })),
+  };
+}
+
+/** Every action the assistant may ask for. Anything else is skipped, never guessed at. */
+export const ASSISTANT_OPS = ['inbox.add', 'inbox.remove', 'plan.add', 'plan.update', 'plan.done', 'plan.remove', 'grocery.add', 'grocery.got', 'grocery.remove', 'note.add', 'note.remove', 'habit.tick', 'chore.done', 'bill.paid', 'spending.add', 'goal.step', 'goal.progress', 'routine.step', 'meal.set', 'project.task', 'project.task.done', 'person.contact', 'workout.done', 'challenge.tick'];
+
+const PLAN_KINDS = ['task', 'event', 'fun', 'bill'];
+const NOTE_COLORS = ['yellow', 'blue', 'rose', 'green', 'sand'];
+
+/**
+ * Apply the assistant's actions to a copy of the state. Each action is validated against the lists it touches:
+ * an unknown op, a missing id, a bad date or an empty title is skipped and reported, never half-applied.
+ * Returns { state, applied: [human labels], skipped: [op names] }. The caller decides whether to keep the result.
+ */
+export function applyAssistantActions(input, actions, todayIso) {
+  const s = normalizeState(JSON.parse(JSON.stringify(input)));
+  const applied = []; const skipped = [];
+  const find = (list, id) => (list || []).find(x => x.id === id);
+  const str = v => String(v ?? '').trim();
+  const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  const timeOk = v => v === '' || /^\d{2}:\d{2}$/.test(v);
+  const dateOr = v => (isoOk(v) ? v : todayIso);
+  const flag = (v, dflt = true) => (typeof v === 'boolean' ? v : dflt);
+  const cur = s.money.currency || '$';
+  for (const a of (Array.isArray(actions) ? actions : []).slice(0, 30)) {
+    const op = a && typeof a === 'object' ? String(a.op || '') : '';
+    try {
+      switch (op) {
+        case 'inbox.add': { const text = str(a.text); if (!text) throw 0; s.inbox.push({ id: uid('ib'), text, at: new Date().toISOString() }); applied.push(`Caught "${text}"`); break; }
+        case 'inbox.remove': { const it = find(s.inbox, a.id); if (!it) throw 0; s.inbox = s.inbox.filter(x => x.id !== a.id); applied.push(`Dropped "${it.text}"`); break; }
+        case 'plan.add': { const title = str(a.title); if (!title) throw 0; const date = dateOr(a.date); const time = timeOk(str(a.time)) ? str(a.time) : ''; s.plan.push({ id: uid('p'), done: false, title, date, time, kind: PLAN_KINDS.includes(a.kind) ? a.kind : 'task', repeat: a.repeat === 'weekly' ? 'weekly' : 'none' }); applied.push(`Planned ${title} for ${date}${time ? ' at ' + time : ''}`); break; }
+        case 'plan.update': { const it = find(s.plan, a.id); if (!it) throw 0; if (str(a.title)) it.title = str(a.title); if (isoOk(a.date)) it.date = a.date; if (a.time !== undefined && timeOk(str(a.time))) it.time = str(a.time); if (PLAN_KINDS.includes(a.kind)) it.kind = a.kind; applied.push(`Changed ${it.title}: ${it.date}${it.time ? ' ' + it.time : ''}`); break; }
+        case 'plan.done': { const it = find(s.plan, a.id); if (!it) throw 0; it.done = flag(a.done); applied.push(`${it.done ? 'Ticked' : 'Unticked'} ${it.title}`); break; }
+        case 'plan.remove': { const it = find(s.plan, a.id); if (!it) throw 0; s.plan = s.plan.filter(x => x.id !== a.id); applied.push(`Removed ${it.title}`); break; }
+        case 'grocery.add': { const items = Array.isArray(a.items) ? a.items.map(str).filter(Boolean) : splitItems(str(a.name || a.text)); if (!items.length) throw 0; for (const name of items) s.grocery.push({ id: uid('gr'), name, qty: items.length === 1 ? str(a.qty) : '', got: false, emoji: '🛒' }); applied.push(`Added ${items.join(', ')} to the grocery list`); break; }
+        case 'grocery.got': { const it = find(s.grocery, a.id); if (!it) throw 0; it.got = flag(a.got); applied.push(`${it.got ? 'Got' : 'Still need'} ${it.name}`); break; }
+        case 'grocery.remove': { const it = find(s.grocery, a.id); if (!it) throw 0; s.grocery = s.grocery.filter(x => x.id !== a.id); applied.push(`Removed ${it.name} from the grocery list`); break; }
+        case 'note.add': { const body = str(a.body || a.text); if (!body) throw 0; s.notes.push({ id: uid('n'), at: todayIso, title: str(a.title), body, color: NOTE_COLORS.includes(a.color) ? a.color : 'yellow', pinned: false }); applied.push(`Noted "${str(a.title) || body.slice(0, 40)}"`); break; }
+        case 'note.remove': { const it = find(s.notes, a.id); if (!it) throw 0; s.notes = s.notes.filter(x => x.id !== a.id); applied.push(`Removed the note "${it.title || it.body.slice(0, 30)}"`); break; }
+        case 'habit.tick': { const h = find(s.habits, a.id); if (!h) throw 0; const date = dateOr(a.date); if (date > todayIso) throw 0; const on = flag(a.on); const has = h.days.includes(date); if (on && !has) h.days.push(date); if (!on && has) h.days = h.days.filter(d => d !== date); applied.push(`${on ? 'Ticked' : 'Unticked'} ${h.name}`); break; }
+        case 'chore.done': { const c = find(s.chores, a.id); if (!c) throw 0; c.lastDone = dateOr(a.date); applied.push(`${c.name}: done`); break; }
+        case 'bill.paid': { const b = find(s.money.bills, a.id); if (!b) throw 0; b.paid = flag(a.paid); applied.push(`${b.name} marked ${b.paid ? 'paid' : 'unpaid'}`); break; }
+        case 'spending.add': { const amount = Number(a.amount); if (!(amount > 0)) throw 0; const date = dateOr(a.date); const cats = s.money.categories; const cat = cats.some(c => c.id === a.category) ? a.category : (cats.find(c => c.name.toLowerCase() === str(a.category).toLowerCase()) || cats[0] || { id: 'other' }).id; s.money.spending.push({ id: uid('sp'), amount, what: str(a.what), category: cat, date, month: date.slice(0, 7) }); applied.push(`Spent ${money(amount, cur)}${str(a.what) ? ' on ' + str(a.what) : ''}`); break; }
+        case 'goal.step': { const g = find(s.goals, a.goalId || a.id); const st = g && find(g.steps, a.stepId); if (!st) throw 0; st.done = flag(a.done); applied.push(`${st.done ? 'Done' : 'Undone'}: ${st.text}`); break; }
+        case 'goal.progress': { const g = find(s.goals, a.id); const n = Number(a.current); if (!g || g.kind !== 'number' || !Number.isFinite(n) || n < 0) throw 0; g.current = n; applied.push(`${g.title}: ${n} ${g.unit || ''}`.trim()); break; }
+        case 'routine.step': { const r = find(s.routines, a.routineId || a.id); const st = r && find(r.steps, a.stepId); if (!st) throw 0; const date = dateOr(a.date); const want = flag(a.done); if (routineDone(r, date).includes(st.id) !== want) r.log = toggleRoutineStep(r, date, st.id); applied.push(`${r.name}: ${st.text} ${want ? 'done' : 'undone'}`); break; }
+        case 'meal.set': { const title = str(a.title); if (!title) throw 0; const date = dateOr(a.date); const slot = MEAL_SLOTS.includes(a.slot) ? a.slot : 'dinner'; const m = mealFor(s.meals, date, slot); if (m) m.title = title; else s.meals.push({ id: uid('m'), date, slot, title, note: '' }); applied.push(`${slot[0].toUpperCase() + slot.slice(1)} on ${date}: ${title}`); break; }
+        case 'project.task': { const p = find(s.projects, a.projectId || a.id); const text = str(a.text); if (!p || !text) throw 0; (p.tasks = p.tasks || []).push({ id: uid('pt'), text, done: false }); applied.push(`${p.name}: added ${text}`); break; }
+        case 'project.task.done': { const p = find(s.projects, a.projectId || a.id); const tk = p && find(p.tasks, a.taskId); if (!tk) throw 0; tk.done = flag(a.done); applied.push(`${tk.done ? 'Done' : 'Undone'}: ${tk.text}`); break; }
+        case 'person.contact': { const p = find(s.people, a.id); if (!p) throw 0; p.lastContact = dateOr(a.date); applied.push(`Spoke to ${p.name}`); break; }
+        case 'workout.done': { const w = find(s.workouts, a.id); if (!w) throw 0; w.done = flag(a.done); applied.push(`${w.done ? 'Done' : 'Undone'}: ${w.title}`); break; }
+        case 'challenge.tick': { const c = find(s.challenges, a.id); if (!c) throw 0; const date = dateOr(a.date); if (date > todayIso) throw 0; const on = flag(a.on); c.done = on ? (c.done.includes(date) ? c.done : [...c.done, date]) : c.done.filter(d => d !== date); applied.push(`${c.name}: ${on ? 'ticked' : 'unticked'}`); break; }
+        default: throw 0;
+      }
+    } catch { skipped.push(op || 'unknown'); }
+  }
+  return { state: s, applied, skipped };
+}
+
+/** Check the bridge's reply. Returns { say, actions } or throws a readable error. */
+export function parseAssistantReply(payload) {
+  if (!payload || typeof payload !== 'object') throw new Error('The assistant bridge did not return JSON');
+  if (payload.ok !== true) throw new Error(payload.error || 'The assistant could not answer');
+  return { say: String(payload.say || '').trim(), actions: Array.isArray(payload.actions) ? payload.actions : [] };
 }

@@ -32,6 +32,8 @@ export const ICON_NAMES = Object.keys(P);
 // Action glyphs added after the design review so icon buttons share one stroke family.
 Object.assign(P, {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M8.5 20.5h7"/>',
+  spark: '<path d="M12 3.5 13.8 9.2 19.5 11 13.8 12.8 12 18.5 10.2 12.8 4.5 11 10.2 9.2z"/><path d="M19 3v3M17.5 4.5h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   'chevron-left': '<path d="m14.5 6-6 6 6 6"/>',
   'chevron-right': '<path d="m9.5 6 6 6-6 6"/>',

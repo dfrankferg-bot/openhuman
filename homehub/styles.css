@@ -877,3 +877,16 @@ button[disabled] { cursor: default; pointer-events: none; }
 :root[data-wallpaper="on"] #main .seg:not(.card *, .day *, .modal *) button.on { background: var(--card-2); color: var(--ink); }
 :root[data-theme="graphite"][data-wallpaper="on"] #main .seg:not(.card *, .day *, .modal *) button.on { background: rgba(255, 255, 255, 0.12); }
 :root[data-theme="frost"] .habit-quick button .done-text { color: #4e5a69; }   /* 4.5:1 on the green done tile over a wallpaper */
+
+/* ---------- Voice ---------- */
+.icon-btn.mic { border: 1px solid var(--line); background: var(--card); position: relative; }
+.icon-btn.mic.rec { color: #fff; background: var(--bad); border-color: var(--bad); animation: mic-pulse 1.2s ease-in-out infinite; box-shadow: 0 0 0 calc(2px + 12px * var(--lvl, 0)) color-mix(in srgb, var(--bad) 30%, transparent); transition: box-shadow 120ms linear; }
+.icon-btn.mic.busy { opacity: 0.55; animation: mic-think 1s ease-in-out infinite; }
+@keyframes mic-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes mic-think { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.8; } }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal-head h2 { flex: 1; }
+.modal-head .icon-btn.mic { margin-top: 2px; }
+.toast { max-width: min(760px, 92vw); text-align: center; line-height: 1.35; }
+.toast button { margin-left: 12px; }
+@media (prefers-reduced-motion: reduce) { .icon-btn.mic.rec, .icon-btn.mic.busy { animation: none; } }
