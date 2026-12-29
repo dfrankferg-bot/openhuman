@@ -418,7 +418,10 @@ export function normalizeState(s) {
   out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
   if (!Array.isArray(out.reset.items)) out.reset.items = [];
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
-  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, glass: 'medium', wallpaper: 'none', wallpaperPhoto: '', wallpaperDim: 45, screensaverAfter: 0, screensaverMode: 'clock', ...(out.settings || {}) };
+  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, glass: 'medium', wallpaper: 'none', wallpaperPhoto: '', wallpaperDim: 45, screensaverAfter: 0, screensaverMode: 'clock', google: { url: '', key: '', every: 15 }, ...(out.settings || {}) };
+  out.settings.google = { url: '', key: '', every: 15, ...(out.settings.google || {}) };
+  out.gcal = out.gcal && typeof out.gcal === 'object' ? out.gcal : { events: [], fetchedAt: null, error: null, calendars: [] };
+  if (!Array.isArray(out.gcal.events)) out.gcal.events = [];
   if (!THEMES.some(t => t.id === out.settings.theme)) out.settings.theme = 'graphite';
   return out;
 }
@@ -487,4 +490,53 @@ export function overlayMode(settings, { inNight, idleMs, awake }) {
   const after = Number(settings.screensaverAfter || 0);
   if (after > 0 && idleMs >= after * 60000) return settings.screensaverMode || 'clock';
   return null;
+}
+
+// ---------- Google Calendar bridge ----------
+
+/** Normalise the bridge payload into plan-shaped items. Times are local to the tablet. */
+export function parseBridgeEvents(payload) {
+  if (!payload || payload.ok !== true || !Array.isArray(payload.events)) throw new Error((payload && payload.error) || 'Unexpected reply from the bridge');
+  const out = [];
+  for (const ev of payload.events) {
+    if (!ev || !ev.start || !ev.end) continue;
+    const start = new Date(ev.start); const end = new Date(ev.end);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
+    // All-day events arrive as midnight-to-midnight; the end is exclusive. Expand multi-day ones to one item per day.
+    const lastDay = ev.allDay ? addDays(end, -1) : end;
+    let cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const stop = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate());
+    let guard = 0;
+    while (cursor <= stop && guard++ < 62) {
+      const iso = isoDate(cursor);
+      out.push({
+        id: `g_${ev.id}_${iso}`, gid: String(ev.id), date: iso,
+        time: ev.allDay ? '' : (iso === isoDate(start) ? `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}` : ''),
+        endTime: ev.allDay ? '' : (iso === isoDate(end) ? `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : ''),
+        title: String(ev.title || '(no title)'), kind: 'gcal', done: false, readonly: true,
+        calendar: String(ev.calendar || 'Google'), color: /^#[0-9a-f]{6}$/i.test(ev.color || '') ? ev.color : '', location: String(ev.location || ''), allDay: !!ev.allDay,
+      });
+      cursor = addDays(cursor, 1);
+    }
+  }
+  return out;
+}
+
+/** Plan items plus Google events for a day, sorted like the plan. */
+export function itemsWithCalendar(plan, gcal, iso) {
+  return sortPlanItems([...plan.filter(i => i.date === iso), ...(gcal || []).filter(i => i.date === iso)]);
+}
+
+/** Validate a bridge URL: must be an Apps Script web app over https. */
+export function validBridgeUrl(url) {
+  return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(String(url || '').trim());
+}
+
+/** Human status for the Connections card. */
+export function syncStatus(g, now = new Date()) {
+  if (!g || !g.url) return { state: 'off', label: 'Not connected' };
+  if (g.error) return { state: 'error', label: g.error };
+  if (!g.fetchedAt) return { state: 'pending', label: 'Connecting…' };
+  const mins = Math.round((now - new Date(g.fetchedAt)) / 60000);
+  return { state: mins > 60 ? 'stale' : 'ok', label: mins < 1 ? 'Synced just now' : mins < 60 ? `Synced ${mins} min ago` : `Last synced ${Math.round(mins / 60)} h ago` };
 }

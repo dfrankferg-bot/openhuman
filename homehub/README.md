@@ -59,6 +59,19 @@ Settings → Look switches between four complete themes, each with its own type,
 
 Themes live in `styles.css` under `:root[data-theme=…]`; everything else reads CSS variables, so a new theme is one block. Each theme defines `--ink-3` (tertiary text), `--accent-text` (accent used as text) and `--bar` (progress fills) at contrast-safe values; keep that when adding one.
 
+## Google Calendar
+
+Settings → Connections shows your Google events on Plan and Home, read-only, with no Google sign-in on the tablet. It works through a small bridge that runs in your own Google account:
+
+1. On a computer, open script.google.com signed in to the account whose calendars you want, and create a new project.
+2. Paste in `homehub/google-bridge/Code.gs`, change `SECRET` to a long phrase, and optionally list the calendars to include (names or IDs; empty means all).
+3. Deploy → New deployment → Web app, execute as Me, access Anyone. Approve the read-only calendar permission.
+4. Copy the `/exec` URL, tap Connect in the hub, paste the URL and secret.
+
+The tablet polls the bridge every 15 minutes (and when the page comes back into view), keeps the last good result so events still show offline, and marks them with the calendar's colour. All-day and multi-day events expand to one row per day. Events open a read-only card; change them in Google Calendar. Anyone with the URL and secret can read the events, so treat the pair as a password. The bridge is a single file with no dependencies and never writes.
+
+Why not Google's normal sign-in: OAuth tokens expire hourly and a kiosk that nobody is signed into would keep prompting. The bridge never needs re-authorising.
+
 ## Photos
 
 Goals, habits, trips and people can carry a photo, and Your year has a vision board. Tap the camera, pick a picture from the tablet, and it is shrunk to about 900 px and stored with the rest of the data on the device (roughly 40 to 90 KB each; browsers allow about 5 MB in total, Settings shows the count). In Fully Kiosk Browser turn on *Web Content → Enable file uploads* so the picker opens. Photos are included in backups.
@@ -81,6 +94,7 @@ Goals, habits, trips and people can carry a photo, and Your year has a vision bo
 | `logic.js` | Pure helpers (dates, money, habit counts, budgets, challenge progress, wheel geometry, backup validation) |
 | `seed.js` | Sample household data generated relative to today, plus an empty state |
 | `icons.js` | Line icons for the sidebar and buttons |
+| `google-bridge/Code.gs` | Apps Script that serves your Google events as JSON for the hub |
 | `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline cache and home-screen install |
 | `logic.test.mjs` | Unit tests for `logic.js` and the seed (`npm test`, needs Node 20+) |
 

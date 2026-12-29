@@ -49,7 +49,7 @@ function loadState() {
   } catch (e) { log('load failed', e); }
   const hot = window.claude?.hot?.data;
   if (hot && hot.version === L.STATE_VERSION) return L.normalizeState(hot);
-  return seedState(new Date());
+  return L.normalizeState(seedState(new Date()));
 }
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { log('save failed', e); toast(/quota/i.test(String(e && e.name)) ? 'Storage is full: remove a photo or two in Settings' : 'Could not save on this device'); }
@@ -168,7 +168,7 @@ const PAGES = {
     const now = new Date();
     const hour = now.getHours();
     const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const items = L.itemsOn(state.plan, t);
+    const items = L.itemsWithCalendar(state.plan, state.gcal.events, t);
     const dinner = L.mealFor(state.meals, t, 'dinner');
     const ms = L.monthSummary(state.money, L.monthKey(now));
     const billsSoon = state.money.bills.filter(b => !b.paid && L.daysUntil(b.due, now) <= 10).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 4);
@@ -221,14 +221,14 @@ const PAGES = {
       <div class="seg"><button class="${ui.planView === 'day' ? 'on' : ''}" data-act="plan-view" data-v="day" aria-pressed="${ui.planView === 'day'}">Day</button><button class="${ui.planView === 'week' ? 'on' : ''}" data-act="plan-view" data-v="week" aria-pressed="${ui.planView === 'week'}">Week</button></div></div>`;
     if (ui.planView === 'day') {
       const iso = L.isoDate(ui.anchor);
-      const items = L.itemsOn(state.plan, iso);
+      const items = L.itemsWithCalendar(state.plan, state.gcal.events, iso);
       const meals = L.MEAL_SLOTS.map(s => [s, L.mealFor(state.meals, iso, s)]);
       return head + tools + `<div class="day-view"><div class="card"><div class="stack">${items.length ? items.map(planTile).join('') : '<div class="empty">Nothing on this day yet</div>'}<button class="add-link" data-act="add-plan" data-date="${iso}">+ Add</button></div></div>
         <div class="card"><h2 class="label">Meals</h2><div class="stack" style="margin-top:12px">${meals.map(([s, m]) => `<button class="tile ${m ? 'green' : ''}" data-act="edit-meal" data-date="${iso}" data-slot="${s}"><div class="title"><div class="sub muted" style="text-transform:capitalize">${s}</div><div>${m ? esc(m.title) : '<span class="faint">Add…</span>'}</div></div></button>`).join('')}</div></div></div>`;
     }
     return head + tools + `<div class="week">${days.map(d => {
       const iso = L.isoDate(d);
-      const items = L.itemsOn(state.plan, iso);
+      const items = L.itemsWithCalendar(state.plan, state.gcal.events, iso);
       const dinner = L.mealFor(state.meals, iso, 'dinner');
       return `<div class="day ${iso === t ? 'today' : ''}"><div class="day-head"><span class="wd">${L.WEEKDAYS[(d.getDay() + 6) % 7]}</span><span class="num">${d.getDate()}</span></div>
         ${items.map(planTile).join('')}
@@ -490,6 +490,14 @@ const PAGES = {
         <div class="kv"><span>Clock</span><div class="seg"><button class="${!s.hourCycle || s.hourCycle === 'auto' ? 'on' : ''}" data-act="set-clock" data-v="auto" aria-pressed="${!s.hourCycle || s.hourCycle === 'auto'}">Device</button><button class="${s.hourCycle === '12' ? 'on' : ''}" data-act="set-clock" data-v="12" aria-pressed="${s.hourCycle === '12'}">12h</button><button class="${s.hourCycle === '24' ? 'on' : ''}" data-act="set-clock" data-v="24" aria-pressed="${s.hourCycle === '24'}">24h</button></div></div>
         <div class="kv"><span>Workouts a week</span><button class="btn ghost small" data-act="set-workout-target">${state.settings.workoutTarget || 3}</button></div>
         <div class="kv"><span>Full screen</span><button class="btn ghost small" data-act="fullscreen">Enter</button></div></div>
+      <div class="card" style="grid-column:1 / -1"><h2 class="label">Connections</h2>
+        ${(() => { const g = s.google || {}; const st = L.syncStatus({ ...g, ...state.gcal }); return `<div class="kv"><span>Google Calendar<br><span class="sub muted">${g.url ? `${st.label}${state.gcal.calendars && state.gcal.calendars.length ? ` · ${esc(state.gcal.calendars.join(', '))}` : ''} · ${state.gcal.events.length} events in the next two weeks, shown read-only on Plan and Home.` : 'Show your Google events on Plan and Home, read-only, with no sign-in on the tablet.'}</span></span><span class="row">${g.url ? `<span class="chip ${st.state === 'ok' ? 'green' : st.state === 'error' ? 'rose' : 'yellow'}">${st.state === 'ok' ? 'Connected' : st.state === 'error' ? 'Problem' : 'Syncing'}</span><button class="btn ghost small" data-act="gcal-sync">Sync now</button><button class="btn ghost small" data-act="gcal-setup">Change</button><button class="btn ghost small" data-act="gcal-disconnect">Disconnect</button>` : `<button class="btn small" data-act="gcal-setup">Connect</button>`}</span></div>
+        <details class="howto"><summary>How to connect (one-time, about five minutes)</summary><ol>
+          <li>On a computer, open <b>script.google.com</b> signed in to the Google account whose calendars you want, and start a <b>New project</b>.</li>
+          <li>Replace the code with the contents of <b>homehub/google-bridge/Code.gs</b> from the repository. Change <b>SECRET</b> to a long phrase of your own. Optionally list the calendars to include.</li>
+          <li><b>Deploy → New deployment → Web app</b>. Execute as <b>Me</b>, who has access <b>Anyone</b>. Approve the permissions when asked (it only reads calendars).</li>
+          <li>Copy the web app URL ending in <b>/exec</b>, tap <b>Connect</b> here, and paste the URL and your secret.</li></ol>
+          <p class="muted">The tablet then polls it every 15 minutes. Anyone with the URL and secret can read your events, so keep them private; redeploy with a new secret if they leak. Events cannot be changed from the hub.</p></details>`; })()}</div>
       <div class="card"><h2 class="label">Your data</h2><div class="kv"><span>Saved on this device<br><span class="sub muted">About ${size} KB in the browser's storage, including ${photoCount()} photo${photoCount() === 1 ? '' : 's'}. Browsers allow roughly 5,000 KB.</span></span><span class="chip green">Local only</span></div>
         <div class="kv"><span>Back up<br><span class="sub muted">Copies everything as text you can paste into a file or message.</span></span><button class="btn ghost small" data-act="export">Copy backup</button></div>
         <div class="kv"><span>Restore<br><span class="sub muted">Paste a backup to replace what is here.</span></span><button class="btn ghost small" data-act="import">Paste backup</button></div>
@@ -501,6 +509,7 @@ const PAGES = {
 function photoCount() { return (state.settings.wallpaperPhoto ? 1 : 0) + state.goals.filter(g => g.photo).length + state.habits.filter(h => h.photo).length + state.trips.filter(t => t.photo).length + state.people.filter(p => p.photo).length + (state.year.board || []).length; }
 function empty(iconName, text, action = '', compact = false) { return `<div class="empty ${compact ? 'compact' : ''}">${compact ? '' : icon(iconName, 28)}<span>${text}</span>${action}</div>`; }
 function planTile(i) {
+  if (i.kind === 'gcal') return `<div class="tile gcal" ${i.color ? `style="--cal:${i.color}"` : ''}><span class="cal-dot" aria-hidden="true"></span><button class="title" data-act="gcal-info" data-id="${i.id}" style="text-align:left">${i.time ? `<span class="time">${fmtTime(i.time)}${i.endTime ? `–${fmtTime(i.endTime)}` : ''}</span>` : i.allDay ? '<span class="time">All day</span>' : ''}${esc(i.title)}<span class="vh">, from Google Calendar ${esc(i.calendar)}</span></button></div>`;
   return `<div class="tile ${KIND_COLOR[i.kind] || 'sand'} ${i.done ? 'done' : ''}">${i.kind === 'task' || i.kind === 'bill' ? check(i.done, 'plan-toggle', `data-id="${i.id}"`) : `<span>${{ event: '📅', meal: '🍽️', fun: '🎉' }[i.kind] || '•'}</span>`}<button class="title" data-act="edit-plan" data-id="${i.id}" style="text-align:left">${i.time ? `<span class="time">${fmtTime(i.time)}</span>` : ''}${esc(i.title)}${i.repeat && i.repeat !== 'none' ? ' <span class="faint">↻</span>' : ''}</button></div>`;
 }
 
@@ -555,7 +564,7 @@ function openForm({ title, fields, onSave, onDelete, saveLabel = 'Save' }) {
     e.preventDefault();
     const fd = new FormData(form); const out = {};
     const all = fields.flatMap(f => f.type === 'row' ? f.fields : [f]);
-    for (const f of all) { let v = fd.get(f.k); if (f.type === 'number') v = v === '' || v === null ? null : Number(v); if (f.type === 'checkbox') v = form.elements[f.k].checked; out[f.k] = typeof v === 'string' ? v.trim() : v; }
+    for (const f of all) { if (f.type === 'note') continue; let v = fd.get(f.k); if (f.type === 'number') v = v === '' || v === null ? null : Number(v); if (f.type === 'checkbox') v = form.elements[f.k].checked; out[f.k] = typeof v === 'string' ? v.trim() : v; }
     log('form save', title, out);
     onSave(out); closeModal(); save(); render();
   });
@@ -565,6 +574,7 @@ function openForm({ title, fields, onSave, onDelete, saveLabel = 'Save' }) {
 }
 function fieldHtml(f) {
   const v = f.value ?? '';
+  if (f.type === 'note') return `<p class="muted" style="margin:0 0 14px;white-space:pre-line">${esc(v)}</p>`;
   if (f.type === 'select') return `<div class="field"><label for="f-${f.k}">${f.label}</label><select id="f-${f.k}" name="${f.k}">${f.options.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select></div>`;
   if (f.type === 'textarea') return `<div class="field"><label for="f-${f.k}">${f.label}</label><textarea id="f-${f.k}" name="${f.k}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></div>`;
   if (f.type === 'checkbox') return `<div class="field"><label class="row" for="f-${f.k}"><input id="f-${f.k}" type="checkbox" name="${f.k}" ${v ? 'checked' : ''} ${f.required ? 'required' : ''} style="width:24px;height:24px;min-height:0"> ${f.label}</label></div>`;
@@ -789,8 +799,8 @@ const ACT = {
   fullscreen: () => { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => toast('Full screen is not allowed here')); },
   export: () => { const text = JSON.stringify(state); const done = () => toast('Backup copied. Paste it somewhere safe.'); navigator.clipboard?.writeText(text).then(done).catch(() => showBackupText(text)); },
   import: () => openForm({ title: 'Restore a backup', fields: [{ k: 'text', label: 'Paste the backup text', type: 'textarea' }], saveLabel: 'Restore', onSave: o => { try { state = L.parseBackup(o.text); applyTheme(); toast('Restored'); } catch (e) { toast(e.message); } } }),
-  'reset-empty': () => openForm({ title: 'Clear the sample data?', fields: [{ k: 'ok', label: 'Yes, empty every page. Your name, look and screen settings stay.', type: 'checkbox', required: true }], saveLabel: 'Clear', onSave: o => { if (o.ok) { const keep = state.settings; state = emptyState(new Date()); state.settings = { ...keep, showSeed: false }; applyTheme(); toast('Cleared. Your settings are kept.'); } } }),
-  'reset-seed': () => openForm({ title: 'Load the sample data?', fields: [{ k: 'ok', label: 'Yes, replace what is here with the sample', type: 'checkbox' }], saveLabel: 'Load', onSave: o => { if (o.ok) { const keep = state.settings; state = seedState(new Date()); state.settings = { ...keep, showSeed: true }; applyTheme(); toast('Sample loaded'); } } }),
+  'reset-empty': () => openForm({ title: 'Clear the sample data?', fields: [{ k: 'ok', label: 'Yes, empty every page. Your name, look and screen settings stay.', type: 'checkbox', required: true }], saveLabel: 'Clear', onSave: o => { if (o.ok) { const keep = state.settings; state = L.normalizeState(emptyState(new Date())); state.settings = { ...keep, showSeed: false }; applyTheme(); toast('Cleared. Your settings are kept.'); } } }),
+  'reset-seed': () => openForm({ title: 'Load the sample data?', fields: [{ k: 'ok', label: 'Yes, replace what is here with the sample', type: 'checkbox' }], saveLabel: 'Load', onSave: o => { if (o.ok) { const keep = state.settings; state = L.normalizeState(seedState(new Date())); state.settings = { ...keep, showSeed: true }; applyTheme(); toast('Sample loaded'); } } }),
   'edit-routine': d => F.routine(d.id ? byId(state.routines, d.id) : null),
   'routine-step': d => { const r = byId(state.routines, d.id); r.log = L.toggleRoutineStep(r, today(), d.sid); save(); render(); },
   'edit-project': d => F.project(d.id ? byId(state.projects, d.id) : null),
@@ -823,6 +833,13 @@ const ACT = {
   'set-ss-after': d => { state.settings.screensaverAfter = Number(d.v); save(); render(); requestAnimationFrame(() => { const el = document.querySelector('[data-act="set-ss-mode"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); },
   'set-ss-mode': d => { state.settings.screensaverMode = d.v; save(); render(); },
   'ss-preview': () => { previewUntil = Date.now() + 20000; nightTick(); },
+  'gcal-setup': () => openForm({ title: 'Connect Google Calendar', fields: [
+      { k: 'url', label: 'Bridge web app URL (ends in /exec)', value: state.settings.google.url, required: true, placeholder: 'https://script.google.com/macros/s/…/exec' },
+      { k: 'key', label: 'Secret from the script', value: state.settings.google.key, required: true, type: 'password' },
+    ], saveLabel: 'Connect', onSave: o => { const url = o.url.trim(); if (!L.validBridgeUrl(url)) { toast('That is not an Apps Script web app URL. It should end in /exec.'); return; } state.settings.google = { ...state.settings.google, url, key: o.key.trim() }; state.gcal = { events: [], fetchedAt: null, error: null, calendars: [] }; syncGoogle(true); } }),
+  'gcal-sync': () => syncGoogle(true),
+  'gcal-disconnect': () => undoable('Google Calendar disconnected', () => { state.settings.google = { ...state.settings.google, url: '', key: '' }; state.gcal = { events: [], fetchedAt: null, error: null, calendars: [] }; }),
+  'gcal-info': d => { const ev = state.gcal.events.find(e => e.id === d.id); if (!ev) return; openForm({ title: ev.title, fields: [{ k: 'note', type: 'note', value: `${ev.calendar}${ev.location ? ` · ${ev.location}` : ''}\n${ev.allDay ? 'All day' : `${fmtTime(ev.time)}${ev.endTime ? ` to ${fmtTime(ev.endTime)}` : ''}`}\n\nFrom Google Calendar. Change or delete it there; the hub shows it read-only and refreshes every 15 minutes.` }], saveLabel: 'OK', onSave: () => {} }); },
   'set-clock': d => { state.settings.hourCycle = d.v; save(); render(); },
   'set-workout-target': () => textPrompt('Workouts a week', 'Target', state.settings.workoutTarget || 3, v => { state.settings.workoutTarget = Math.max(1, Number(v) || 3); }, 'number'),
   'goal-photo': d => pickPhoto(url => { byId(state.goals, d.id).photo = url; }),
@@ -880,6 +897,32 @@ document.addEventListener('input', ev => {
   applyTheme();
 });
 document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.live) save(); });
+
+// ---------- Google Calendar sync ----------
+// The bridge is a Google Apps Script web app in the household's own account (see google-bridge/Code.gs).
+// Read-only; polled every N minutes; the last good result is kept so Plan still shows events offline.
+let gcalInFlight = false;
+async function syncGoogle(manual = false) {
+  const g = state.settings.google || {};
+  if (!g.url || !g.key || gcalInFlight) return;
+  gcalInFlight = true; log('gcal sync start');
+  try {
+    const u = new URL(g.url); u.searchParams.set('key', g.key); u.searchParams.set('days', '14');
+    const res = await fetch(u.toString(), { redirect: 'follow', cache: 'no-store' });
+    const text = await res.text();
+    let data; try { data = JSON.parse(text); } catch { throw new Error(res.ok ? 'The bridge did not return JSON. Check the deployment is a Web app set to Anyone.' : `The bridge answered ${res.status}.`); }
+    const events = L.parseBridgeEvents(data);
+    state.gcal = { events, fetchedAt: new Date().toISOString(), error: null, calendars: Array.isArray(data.calendars) ? data.calendars.slice(0, 12) : [] };
+    save(); render(); log('gcal sync ok', events.length);
+    if (manual) toast(`Google Calendar synced: ${L.plural(events.length, 'event')} in the next two weeks`);
+  } catch (e) {
+    const msg = /bad key/i.test(e.message) ? 'The secret does not match the script.' : /Failed to fetch|NetworkError|load failed/i.test(e.message) ? 'Could not reach Google. Check wifi, and that the deployment is set to Anyone.' : e.message;
+    state.gcal = { ...state.gcal, error: msg }; save(); render(); log('gcal sync failed', e);
+    if (manual) toast(`Google Calendar: ${msg}`);
+  } finally { gcalInFlight = false; }
+}
+setInterval(() => { const g = state.settings.google || {}; if (!g.url) return; const every = Math.max(5, Number(g.every) || 15) * 60000; const last = state.gcal.fetchedAt ? new Date(state.gcal.fetchedAt).getTime() : 0; if (Date.now() - last >= every) syncGoogle(false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncGoogle(false); });
 
 // ---------- Toast, clock, night mode ----------
 let toastTimer;
@@ -942,5 +985,6 @@ function boot() {
     navigator.serviceWorker.register('./sw.js').then(() => log('sw registered')).catch(e => log('sw failed', e));
   }
   log('boot ok', state.version);
+  syncGoogle(false);
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(() => boot()); else boot();

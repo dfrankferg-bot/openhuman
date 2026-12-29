@@ -845,3 +845,11 @@ button[disabled] { cursor: default; pointer-events: none; }
 .hero-note .overdue-note { color: var(--bad-text, var(--bad)); }
 :root[data-theme="cream"], :root { --bad-text: #9e4530; }
 :root[data-theme="graphite"] { --bad-text: #ff8096; } :root[data-theme="frost"] { --bad-text: #a8364f; } :root[data-theme="mono"] { --bad-text: #bf3a14; }
+
+/* ---------- Google Calendar ---------- */
+.tile.gcal { background: var(--card-2); border-left: 3px solid var(--cal, var(--accent)); }
+.tile.gcal .cal-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cal, var(--accent)); margin: 7px 2px 0; flex: none; }
+.tile.gcal .time { white-space: nowrap; }
+.howto { margin-top: 12px; } .howto summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--ink-2); }
+.howto ol { margin: 8px 0 0 20px; padding: 0; display: grid; gap: 8px; } .howto li { line-height: 1.45; }
+:root[data-theme="mono"] .tile.gcal { background: var(--card); }

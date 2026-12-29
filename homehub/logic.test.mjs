@@ -351,3 +351,35 @@ test('seed leaves the water habit unticked today so the demo matches the morning
   assert.equal(water.days.includes('2026-12-24'), true);
   assert.ok(s.routines.some(r => r.name === 'Sunday wind-down'));
 });
+
+test('google bridge: parse, expand all-day, merge with plan, validate url, status', () => {
+  const payload = { ok: true, events: [
+    { id: 'a', title: 'Dentist', start: '2026-12-25T14:30:00', end: '2026-12-25T15:00:00', allDay: false, calendar: 'Family', color: '#9fc6e7' },
+    { id: 'b', title: 'Half term', start: '2026-12-24T00:00:00', end: '2026-12-27T00:00:00', allDay: true, calendar: 'School', color: 'nope' },
+    { id: 'c', title: 'bad', start: 'x', end: 'y' },
+  ] };
+  const ev = L.parseBridgeEvents(payload);
+  assert.equal(ev.filter(e => e.gid === 'a').length, 1);
+  assert.equal(ev.find(e => e.gid === 'a').time, '14:30');
+  assert.equal(ev.find(e => e.gid === 'a').endTime, '15:00');
+  assert.equal(ev.find(e => e.gid === 'a').color, '#9fc6e7');
+  const half = ev.filter(e => e.gid === 'b').map(e => e.date);
+  assert.deepEqual(half, ['2026-12-24', '2026-12-25', '2026-12-26']);
+  assert.equal(ev.find(e => e.gid === 'b').color, '');
+  assert.ok(ev.every(e => e.kind === 'gcal' && e.readonly));
+  const merged = L.itemsWithCalendar([{ id: 'p', date: '2026-12-25', time: '09:00', title: 'Run' }, { id: 'q', date: '2026-12-25', title: 'Call Mum' }], ev, '2026-12-25');
+  assert.deepEqual(merged.map(i => i.title), ['Run', 'Dentist', 'Call Mum', 'Half term']);
+  assert.throws(() => L.parseBridgeEvents({ error: 'bad key' }), /bad key/);
+  assert.throws(() => L.parseBridgeEvents(null), /Unexpected/);
+  assert.equal(L.validBridgeUrl('https://script.google.com/macros/s/AKfycbx_abc-123/exec'), true);
+  assert.equal(L.validBridgeUrl('https://script.google.com/macros/s/AKfycbx/dev'), false);
+  assert.equal(L.validBridgeUrl('http://evil.example/exec'), false);
+  assert.equal(L.syncStatus({ url: '' }).state, 'off');
+  assert.equal(L.syncStatus({ url: 'x', error: 'bad key' }).state, 'error');
+  assert.equal(L.syncStatus({ url: 'x', fetchedAt: null }).state, 'pending');
+  assert.equal(L.syncStatus({ url: 'x', fetchedAt: new Date(D(2026, 12, 25).getTime()).toISOString() }, new Date(D(2026, 12, 25).getTime() + 5 * 60000)).label, 'Synced 5 min ago');
+  assert.equal(L.syncStatus({ url: 'x', fetchedAt: new Date(D(2026, 12, 25).getTime()).toISOString() }, new Date(D(2026, 12, 25).getTime() + 3 * 3600000)).state, 'stale');
+  const n = L.normalizeState({});
+  assert.deepEqual(n.settings.google, { url: '', key: '', every: 15 });
+  assert.deepEqual(n.gcal.events, []);
+});
