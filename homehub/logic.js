@@ -427,6 +427,9 @@ export function normalizeState(s) {
 }
 
 // ---------- Themes ----------
+/** Whether a look sets light text on dark surfaces or dark text on light ones. */
+export function themeTone(id) { return id === 'graphite' ? 'dark' : 'light'; }
+
 export const THEMES = [
   { id: 'graphite', name: 'Graphite', blurb: 'Dark glass over a fine grid. Mono numbers.', sw: ['#0b0d10', '#171a1f', '#74d4ff', '#e9edf2'] },
   { id: 'frost', name: 'Frost', blurb: 'Light frosted glass over soft colour.', sw: ['#ffffffaa', '#eef2f7', '#4f7fe0', '#141a24'] },
@@ -458,18 +461,59 @@ export function glassLevel(id) {
   return GLASS_LEVELS.find(g => g.id === id) || GLASS_LEVELS[2];
 }
 
-/** Built-in wallpapers: CSS gradients, so nothing is fetched and nothing is stored. */
+/** Built-in wallpapers: CSS gradients, so nothing is fetched and nothing is stored.
+ *  `lum` is the gradient's darkest and lightest luminance (0 = black, 1 = white), used by wallpaperOpposed(). */
 export const WALLPAPERS = [
   { id: 'none', name: 'None', css: '' },
-  { id: 'aurora', name: 'Aurora', css: 'radial-gradient(900px 600px at 10% 10%, rgba(116,212,255,.35), transparent 60%), radial-gradient(800px 600px at 90% 30%, rgba(109,230,176,.28), transparent 60%), radial-gradient(900px 700px at 50% 100%, rgba(140,120,255,.30), transparent 60%), linear-gradient(180deg, #0b1020, #101626)' },
-  { id: 'dusk', name: 'Dusk', css: 'linear-gradient(160deg, #1b1430 0%, #4a2a4f 35%, #c0634a 75%, #f0a46b 100%)' },
-  { id: 'ocean', name: 'Ocean', css: 'linear-gradient(180deg, #06182b 0%, #0c3b5e 45%, #1a7a8c 80%, #8fd3c7 100%)' },
-  { id: 'mist', name: 'Mist', css: 'radial-gradient(800px 500px at 20% 0%, rgba(255,255,255,.9), transparent 60%), radial-gradient(700px 600px at 100% 100%, rgba(170,200,255,.6), transparent 60%), linear-gradient(180deg, #e9eef6, #cfd9e8)' },
-  { id: 'paper', name: 'Paper', css: 'radial-gradient(rgba(42,27,18,.08) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, #f3ece0, #e6dccb)' },
+  { id: 'aurora', name: 'Aurora', lum: [0.02, 0.16], css: 'radial-gradient(900px 600px at 10% 10%, rgba(116,212,255,.35), transparent 60%), radial-gradient(800px 600px at 90% 30%, rgba(109,230,176,.28), transparent 60%), radial-gradient(900px 700px at 50% 100%, rgba(140,120,255,.30), transparent 60%), linear-gradient(180deg, #0b1020, #101626)' },
+  { id: 'dusk', name: 'Dusk', lum: [0.02, 0.46], css: 'linear-gradient(160deg, #1b1430 0%, #4a2a4f 35%, #c0634a 75%, #f0a46b 100%)' },
+  { id: 'ocean', name: 'Ocean', lum: [0.01, 0.58], css: 'linear-gradient(180deg, #06182b 0%, #0c3b5e 45%, #1a7a8c 80%, #8fd3c7 100%)' },
+  { id: 'mist', name: 'Mist', lum: [0.62, 0.96], css: 'radial-gradient(800px 500px at 20% 0%, rgba(255,255,255,.9), transparent 60%), radial-gradient(700px 600px at 100% 100%, rgba(170,200,255,.6), transparent 60%), linear-gradient(180deg, #e9eef6, #cfd9e8)' },
+  { id: 'paper', name: 'Paper', lum: [0.72, 0.86], css: 'radial-gradient(rgba(42,27,18,.08) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, #f3ece0, #e6dccb)' },
   { id: 'photo', name: 'Your photo', css: '' },
 ];
 export function wallpaperById(id) {
   return WALLPAPERS.find(w => w.id === id) || WALLPAPERS[0];
+}
+
+/** Luminance range of the chosen wallpaper: a built-in's known range, a photo's measured range (settings.wallpaperLum), or null. */
+export function wallpaperLum(settings) {
+  const wp = wallpaperById(settings.wallpaper);
+  if (wp.id === 'photo') { const l = settings.wallpaperLum; return Array.isArray(l) && l.length === 2 ? l : null; }
+  return wp.lum || null;
+}
+
+/** True when part of the wallpaper is the opposite tone to the look's text, so text outside a card would sit on it unreadably:
+ *  a dark look (light text) over anything lighter than 0.3, a light look (dark text) over anything darker than 0.45.
+ *  An unmeasured photo counts as opposed, which is the safe answer. */
+export function wallpaperOpposed(settings) {
+  const wp = wallpaperById(settings.wallpaper);
+  if (wp.id === 'none' || (wp.id === 'photo' && !settings.wallpaperPhoto)) return false;
+  const lum = wallpaperLum(settings); if (!lum) return true;
+  return themeTone(settings.theme) === 'dark' ? lum[1] > 0.3 : lum[0] < 0.45;
+}
+
+/** The fade actually applied: the household's slider value, raised to a floor when the wallpaper fights the look.
+ *  Light text needs more cover over a light wallpaper than dark text over a dark one, hence the two floors. */
+export const FADE_FLOOR = { dark: 65, light: 55 };
+export function effectiveFade(settings) {
+  const chosen = Math.max(0, Math.min(85, Number(settings.wallpaperDim ?? 45) || 0));
+  const floor = wallpaperOpposed(settings) ? FADE_FLOOR[themeTone(settings.theme)] : 0;
+  return { fade: Math.max(chosen, floor), floor, chosen, raised: chosen < floor };
+}
+
+/** Relative luminance of an sRGB pixel (WCAG). */
+export function luminance(r, g, b) {
+  const f = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+/** Darkest and lightest luminance of a photo from its RGBA pixel data, ignoring the extreme 5% at each end so one speck does not decide. */
+export function lumRange(data) {
+  const ls = []; for (let i = 0; i + 2 < data.length; i += 4) ls.push(luminance(data[i], data[i + 1], data[i + 2]));
+  if (!ls.length) return null; ls.sort((a, b) => a - b);
+  const at = q => ls[Math.min(ls.length - 1, Math.floor(q * ls.length))];
+  return [+at(0.05).toFixed(3), +at(0.95).toFixed(3)];
 }
 
 export const SCREENSAVER_AFTER = [[0, 'Never'], [2, '2 min'], [5, '5 min'], [10, '10 min'], [30, '30 min']];

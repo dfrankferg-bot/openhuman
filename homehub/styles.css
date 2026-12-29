@@ -853,3 +853,27 @@ button[disabled] { cursor: default; pointer-events: none; }
 .howto { margin-top: 12px; } .howto summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--ink-2); }
 .howto ol { margin: 8px 0 0 20px; padding: 0; display: grid; gap: 8px; } .howto li { line-height: 1.45; }
 :root[data-theme="mono"] .tile.gcal { background: var(--card); }
+
+/* ---------- Readable over any wallpaper ----------
+   Mono's cards are transparent on its own paper, which put black headings straight onto a dark wallpaper. Over a wallpaper every look
+   gives its cards a surface, text that sits outside a card (page titles, the clock, the thought bar) uses full ink with a halo in the
+   page colour, and app.js raises the fade to a floor when the wallpaper's tone fights the look (logic.js effectiveFade). */
+:root[data-theme="mono"][data-wallpaper="on"] .card, :root[data-theme="mono"][data-wallpaper="on"] .day { background: rgba(var(--card-rgb), var(--glass-alpha, 0.82)); backdrop-filter: blur(var(--glass-blur, 14px)); -webkit-backdrop-filter: blur(var(--glass-blur, 14px)); }
+:root[data-theme="mono"][data-wallpaper="on"][data-glass="off"] .card, :root[data-theme="mono"][data-wallpaper="on"][data-glass="off"] .day { background: rgb(var(--card-rgb)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-wallpaper="on"] .page-head p, :root[data-wallpaper="on"] .page-head .muted, :root[data-wallpaper="on"] .topclock span { color: var(--ink); }
+:root[data-wallpaper="on"] .page-head, :root[data-wallpaper="on"] .topclock { text-shadow: 0 0 1px var(--bg), 0 1px 8px var(--bg); }
+:root[data-wallpaper="on"] .capture { background: var(--card); backdrop-filter: blur(var(--glass-blur, 14px)); -webkit-backdrop-filter: blur(var(--glass-blur, 14px)); }
+:root[data-wallpaper="on"][data-glass="off"] .capture { background: rgb(var(--card-rgb)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* When the wallpaper's tone fights the look (data-wall-tone="opposed", set by app.js), card glass is capped at 16% see-through whatever the glass level, so the wallpaper never bleeds through under text. Solid stays solid. */
+:root[data-wall-tone="opposed"] { --card: rgba(var(--card-rgb), max(var(--glass-alpha, 0.72), 0.84)); }
+:root[data-wall-tone="opposed"][data-glass="off"] { --card: rgb(var(--card-rgb)); }
+:root[data-theme="mono"][data-wall-tone="opposed"] .card, :root[data-theme="mono"][data-wall-tone="opposed"] .day { background: var(--card); }
+/* The sidebar keeps a near-solid surface over any wallpaper; Frost's own 55% white is not enough over a dark one. */
+:root[data-wallpaper="on"][data-theme="graphite"] .side, :root[data-wallpaper="on"][data-theme="cream"] .side, :root[data-wallpaper="on"][data-theme="mono"] .side { background: color-mix(in srgb, var(--side) 94%, transparent); }
+:root[data-wallpaper="on"][data-theme="frost"] .side { background: rgba(255, 255, 255, 0.9); }
+/* Text that stands on the wallpaper itself (section titles, captions, the week switch, the range label) uses full ink, and standalone controls get the card surface. */
+:root[data-wallpaper="on"] #main :is(.label, .muted, p, .sub, .chip, .nav-range span, .seg button, .faint):not(.card *, .day *, .modal *, .tile *, .trip-hero *, .sticky *, .capture *, .btn *) { color: var(--ink); text-shadow: 0 0 1px var(--bg), 0 1px 8px var(--bg); }
+:root[data-wallpaper="on"] #main :is(.seg, .chip):not(.card *, .day *, .modal *, .tile *, .trip-hero *) { background: var(--card); text-shadow: none; }
+:root[data-wallpaper="on"] #main .seg:not(.card *, .day *, .modal *) button.on { background: var(--card-2); color: var(--ink); }
+:root[data-theme="graphite"][data-wallpaper="on"] #main .seg:not(.card *, .day *, .modal *) button.on { background: rgba(255, 255, 255, 0.12); }
+:root[data-theme="frost"] .habit-quick button .done-text { color: #4e5a69; }   /* 4.5:1 on the green done tile over a wallpaper */

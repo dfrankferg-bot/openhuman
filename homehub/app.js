@@ -19,8 +19,12 @@ function applyTheme() {
   // Wallpaper: a built-in gradient or the household's own photo, under a scrim in the theme's page colour.
   const wp = L.wallpaperById(st.wallpaper);
   const wall = wp.id === 'photo' ? (st.wallpaperPhoto ? `url(${st.wallpaperPhoto})` : '') : wp.css;
-  if (wall) { root.dataset.wallpaper = 'on'; root.style.setProperty('--wall', wall); root.style.setProperty('--wall-dim', String((Number(st.wallpaperDim ?? 45)) / 100)); }
-  else { delete root.dataset.wallpaper; root.style.removeProperty('--wall'); }
+  if (wall) {
+    const f = L.effectiveFade(st);
+    root.dataset.wallpaper = 'on'; root.dataset.wallTone = f.floor ? 'opposed' : 'kin'; root.style.setProperty('--wall', wall); root.style.setProperty('--wall-dim', String(f.fade / 100));
+    if (wp.id === 'photo' && !L.wallpaperLum(st)) measureWallpaper(st.wallpaperPhoto);
+    log('applyTheme fade', f);
+  } else { delete root.dataset.wallpaper; delete root.dataset.wallTone; root.style.removeProperty('--wall'); }
   log('applyTheme', root.dataset.theme, g.id, wp.id);
   try { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--side').trim() || '#0b0d10'; } catch { /* ignore */ }
 }
@@ -481,7 +485,7 @@ const PAGES = {
     return pageHead('Settings', 'This hub lives on this tablet. Back it up now and then.') + setup + `<div class="card" style="margin-bottom:16px"><h2 class="label">Look</h2><div class="themes">${L.THEMES.map(t => `<button class="theme-opt ${state.settings.theme === t.id ? 'on' : ''}" data-act="set-theme" data-v="${t.id}" aria-pressed="${state.settings.theme === t.id}"><div class="sw" style="background:${t.sw[1]}"><div class="a" style="background:${t.sw[0]}"></div><div class="b"><i style="background:${t.sw[2]}"></i><i style="background:${t.sw[3]}"></i></div></div><div class="nm">${t.name}<small>${t.blurb}</small></div></button>`).join('')}</div></div><div class="settings-grid">
       <!--WALLPAPER--><div class="card" style="grid-column:1 / -1"><h2 class="label">Wallpaper</h2><div class="wall-opts">${L.WALLPAPERS.map(w => `<button class="wall-opt ${s.wallpaper === w.id ? 'on' : ''}" data-act="set-wallpaper" data-v="${w.id}" aria-pressed="${s.wallpaper === w.id}"><div class="sw" style="${w.id === 'photo' ? (s.wallpaperPhoto ? `background-image:url(${s.wallpaperPhoto})` : '') : w.css ? `background:${w.css}` : 'background:var(--bg)'}">${w.id === 'photo' && !s.wallpaperPhoto ? icon('camera', 22) : ''}${w.id === 'none' ? icon('x', 20) : ''}</div><div class="nm">${w.name}</div></button>`).join('')}</div>
         ${s.wallpaper === 'photo' ? `<div class="row" style="margin-top:10px"><button class="btn ghost small photo-btn" data-act="wallpaper-photo">${icon('camera', 16)} ${s.wallpaperPhoto ? 'Change photo' : 'Choose a photo'}</button>${s.wallpaperPhoto ? `<button class="btn ghost small" data-act="wallpaper-photo-drop">Remove photo</button>` : ''}</div>` : ''}
-        ${s.wallpaper !== 'none' ? `<div class="kv" style="margin-top:8px"><span>Fade the wallpaper<br><span class="sub muted">More fade keeps text easy to read.</span></span><label class="range"><input type="range" min="0" max="85" step="5" value="${Number(s.wallpaperDim ?? 45)}" data-live="wallpaperDim" aria-label="Wallpaper fade"><output>${Number(s.wallpaperDim ?? 45)}%</output></label></div>` : ''}
+        ${s.wallpaper !== 'none' ? (() => { const f = L.effectiveFade(s); return `<div class="kv" style="margin-top:8px"><span>Fade the wallpaper<br><span class="sub muted">${f.floor ? `This wallpaper fights the ${esc(L.THEMES.find(t => t.id === s.theme)?.name || 'look')} look's text, so it fades at least ${f.floor}% to stay readable.` : 'More fade keeps text easy to read.'}</span></span><label class="range"><input type="range" min="${f.floor}" max="85" step="5" value="${f.fade}" data-live="wallpaperDim" aria-label="Wallpaper fade"><output>${f.fade}%</output></label></div>`; })() : ''}
         <div class="kv"><span>Glass<br><span class="sub muted">How see-through the cards are. Solid is best in bright daylight.</span></span><div class="seg">${L.GLASS_LEVELS.map(g => `<button class="${(s.glass || 'medium') === g.id ? 'on' : ''}" data-act="set-glass" data-v="${g.id}" aria-pressed="${(s.glass || 'medium') === g.id}">${g.name}</button>`).join('')}</div></div>
         <div class="kv"><span>Screensaver by day<br><span class="sub muted">Starts after the tablet sits untouched. At night the dark clock above takes over.</span></span><div class="seg">${L.SCREENSAVER_AFTER.map(([v, lab]) => `<button class="${Number(s.screensaverAfter || 0) === v ? 'on' : ''}" data-act="set-ss-after" data-v="${v}" aria-pressed="${Number(s.screensaverAfter || 0) === v}">${lab}</button>`).join('')}</div></div>
         ${Number(s.screensaverAfter || 0) ? `<div class="kv"><span>Screensaver shows</span><div class="seg">${L.SCREENSAVER_MODES.map(([v, lab]) => `<button class="${(s.screensaverMode || 'clock') === v ? 'on' : ''}" data-act="set-ss-mode" data-v="${v}" aria-pressed="${(s.screensaverMode || 'clock') === v}">${lab}</button>`).join('')}</div></div><div class="row" style="margin-top:6px"><button class="btn ghost small" data-act="ss-preview">Preview now</button><span class="muted">${L.collectPhotos(state).length} photo${L.collectPhotos(state).length === 1 ? '' : 's'} in the slideshow</span></div>` : ''}</div>
@@ -549,6 +553,22 @@ function shrinkImage(file, max, quality = 0.82) {
     };
     img.onerror = reject; img.src = src;
   });
+}
+/** Measure a wallpaper photo's darkest and lightest luminance so the fade floor can protect text over it. Runs once per photo; the result is saved with the photo. */
+function measureWallpaper(url) {
+  if (!url || measureWallpaper.busy === url) return; measureWallpaper.busy = url;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, 32, 32);
+      const range = L.lumRange(cx.getImageData(0, 0, 32, 32).data);
+      if (state.settings.wallpaperPhoto === url && range) { state.settings.wallpaperLum = range; log('wallpaper lum', range); save(); applyTheme(); if (ui.route === 'settings') { lastRoute = null; render(); } }
+    } catch (e) { log('wallpaper measure failed', e); }
+    measureWallpaper.busy = '';
+  };
+  img.onerror = () => { log('wallpaper measure: image failed'); measureWallpaper.busy = ''; };
+  img.src = url;
 }
 const photoBtn = (act, data, has) => `<button class="pick" data-act="${act}" ${data} aria-label="${has ? 'Change photo' : 'Add photo'}">${icon('camera', 18)}</button>`;
 
@@ -827,9 +847,9 @@ const ACT = {
   'person-contact': d => { byId(state.people, d.id).lastContact = today(); save(); render(); },
   'scroll-to': d => { const el = document.querySelector(d.sel); if (el) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }); },
   'set-glass': d => { state.settings.glass = d.v; applyTheme(); save(); render(); },
-  'set-wallpaper': d => { state.settings.wallpaper = d.v; if (d.v === 'photo' && !state.settings.wallpaperPhoto) { save(); render(); return pickPhoto(url => { state.settings.wallpaperPhoto = url; applyTheme(); }, 1600, 0.8); } applyTheme(); save(); render(); },
-  'wallpaper-photo': () => pickPhoto(url => { state.settings.wallpaperPhoto = url; state.settings.wallpaper = 'photo'; applyTheme(); }, 1600, 0.8),
-  'wallpaper-photo-drop': () => undoable('Wallpaper photo removed', () => { state.settings.wallpaperPhoto = ''; if (state.settings.wallpaper === 'photo') state.settings.wallpaper = 'none'; applyTheme(); }),
+  'set-wallpaper': d => { state.settings.wallpaper = d.v; if (d.v === 'photo' && !state.settings.wallpaperPhoto) { save(); render(); return pickPhoto(url => { state.settings.wallpaperPhoto = url; state.settings.wallpaperLum = null; applyTheme(); }, 1600, 0.8); } applyTheme(); save(); render(); },
+  'wallpaper-photo': () => pickPhoto(url => { state.settings.wallpaperPhoto = url; state.settings.wallpaperLum = null; state.settings.wallpaper = 'photo'; applyTheme(); }, 1600, 0.8),
+  'wallpaper-photo-drop': () => undoable('Wallpaper photo removed', () => { state.settings.wallpaperPhoto = ''; state.settings.wallpaperLum = null; if (state.settings.wallpaper === 'photo') state.settings.wallpaper = 'none'; applyTheme(); }),
   'set-ss-after': d => { state.settings.screensaverAfter = Number(d.v); save(); render(); requestAnimationFrame(() => { const el = document.querySelector('[data-act="set-ss-mode"]'); if (el) el.scrollIntoView({ block: 'nearest' }); }); },
   'set-ss-mode': d => { state.settings.screensaverMode = d.v; save(); render(); },
   'ss-preview': () => { previewUntil = Date.now() + 20000; nightTick(); },

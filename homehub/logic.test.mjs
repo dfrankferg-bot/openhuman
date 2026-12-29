@@ -383,3 +383,26 @@ test('google bridge: parse, expand all-day, merge with plan, validate url, statu
   assert.deepEqual(n.settings.google, { url: '', key: '', every: 15 });
   assert.deepEqual(n.gcal.events, []);
 });
+
+test('wallpaper tone: the fade is raised only when the wallpaper fights the look', () => {
+  const at = (theme, wallpaper, dim = 45, extra = {}) => L.effectiveFade({ theme, wallpaper, wallpaperDim: dim, ...extra });
+  assert.deepEqual(at('mono', 'ocean'), { fade: 55, floor: 55, chosen: 45, raised: true });
+  assert.deepEqual(at('cream', 'paper'), { fade: 45, floor: 0, chosen: 45, raised: false });
+  assert.deepEqual(at('graphite', 'mist'), { fade: 65, floor: 65, chosen: 45, raised: true });
+  assert.deepEqual(at('graphite', 'aurora'), { fade: 45, floor: 0, chosen: 45, raised: false });
+  assert.equal(at('mono', 'ocean', 80).fade, 80, 'a fade above the floor is kept');
+  assert.equal(at('cream', 'none', 0).fade, 0, 'no wallpaper, no floor');
+  assert.equal(at('cream', 'photo', 10, { wallpaperPhoto: '' }).floor, 0, 'photo chosen but none loaded: nothing to protect');
+  assert.equal(at('cream', 'photo', 10, { wallpaperPhoto: 'data:x' }).floor, 55, 'an unmeasured photo is treated as opposed');
+  assert.equal(at('cream', 'photo', 10, { wallpaperPhoto: 'data:x', wallpaperLum: [0.6, 0.9] }).floor, 0, 'a measured light photo under a light look needs no floor');
+  assert.equal(at('graphite', 'photo', 10, { wallpaperPhoto: 'data:x', wallpaperLum: [0.6, 0.9] }).floor, 65);
+});
+
+test('lumRange: trims the extremes and reads black and white correctly', () => {
+  const px = []; for (let i = 0; i < 100; i++) px.push(i < 50 ? 0 : 255, i < 50 ? 0 : 255, i < 50 ? 0 : 255, 255);
+  assert.deepEqual(L.lumRange(px), [0, 1]);
+  const speck = []; for (let i = 0; i < 100; i++) { const v = i === 0 ? 255 : 30; speck.push(v, v, v, 255); }
+  assert.ok(L.lumRange(speck)[1] < 0.05, 'one white speck does not count as a light area');
+  assert.equal(L.lumRange([]), null);
+  assert.equal(+L.luminance(255, 255, 255).toFixed(3), 1);
+});
