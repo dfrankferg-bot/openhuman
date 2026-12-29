@@ -324,3 +324,22 @@ test('plural and habit grid columns', () => {
   assert.equal(L.normalizeState({}).settings.showSeed, false);
   assert.equal(L.normalizeState({ settings: { showSeed: true } }).settings.showSeed, true);
 });
+
+test('appearance helpers: glass, wallpaper, photos, overlay mode', () => {
+  assert.equal(L.glassLevel('heavy').alpha, 0.56);
+  assert.equal(L.glassLevel('nope').id, 'medium');
+  assert.equal(L.wallpaperById('aurora').name, 'Aurora');
+  assert.equal(L.wallpaperById('x').id, 'none');
+  const s = { year: { board: ['a', 'b'] }, goals: [{ photo: 'c' }, {}], habits: [{ photo: 'a' }], trips: [], people: [{ photo: 'd' }], settings: { wallpaperPhoto: 'w' } };
+  assert.deepEqual(L.collectPhotos(s), ['a', 'b', 'c', 'd', 'w']);
+  assert.deepEqual(L.collectPhotos({}), []);
+  const base = { nightDim: true, screensaverAfter: 5, screensaverMode: 'photos' };
+  assert.equal(L.overlayMode(base, { inNight: true, idleMs: 0, awake: false }), 'night');
+  assert.equal(L.overlayMode(base, { inNight: true, idleMs: 0, awake: true }), null);
+  assert.equal(L.overlayMode(base, { inNight: false, idleMs: 4 * 60000, awake: false }), null);
+  assert.equal(L.overlayMode(base, { inNight: false, idleMs: 5 * 60000, awake: false }), 'photos');
+  assert.equal(L.overlayMode({ ...base, screensaverAfter: 0 }, { inNight: false, idleMs: 99 * 60000, awake: false }), null);
+  assert.equal(L.overlayMode({ ...base, nightDim: false, screensaverMode: undefined }, { inNight: true, idleMs: 6 * 60000, awake: false }), 'clock');
+  const n = L.normalizeState({});
+  assert.equal(n.settings.glass, 'medium'); assert.equal(n.settings.wallpaper, 'none'); assert.equal(n.settings.screensaverAfter, 0);
+});

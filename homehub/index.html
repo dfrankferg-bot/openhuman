@@ -17,13 +17,13 @@
 </head>
 <body>
 <div id="app">
-  <nav class="side" id="side"></nav>
+  <nav class="side" id="side" aria-label="Sections"></nav>
   <main class="main" id="main"></main>
 </div>
 <div id="modal-root"></div>
 <input type="file" id="photo-input" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<button id="dim" type="button" aria-label="Wake the screen"><span class="night"><span class="t" id="night-time"></span><span class="d" id="night-date"></span></span></button>
+<button id="dim" type="button" aria-label="Wake the screen"><span class="ss-photo" id="ss-photo" aria-hidden="true"></span><span class="night"><span class="t" id="night-time"></span><span class="d" id="night-date"></span></span></button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

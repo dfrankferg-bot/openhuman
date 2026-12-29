@@ -418,7 +418,7 @@ export function normalizeState(s) {
   out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
   if (!Array.isArray(out.reset.items)) out.reset.items = [];
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
-  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, ...(out.settings || {}) };
+  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, glass: 'medium', wallpaper: 'none', wallpaperPhoto: '', wallpaperDim: 45, screensaverAfter: 0, screensaverMode: 'clock', ...(out.settings || {}) };
   if (!THEMES.some(t => t.id === out.settings.theme)) out.settings.theme = 'graphite';
   return out;
 }
@@ -440,4 +440,51 @@ export function habitColumns(viewportWidth) {
   if (viewportWidth >= 1900) return 30;
   if (viewportWidth >= 1500) return 21;
   return 14;
+}
+
+// ---------- Appearance: glass, wallpaper, screensaver ----------
+
+/** Glass levels: card opacity and blur. Off keeps every card solid, which is also the safest for contrast over a wallpaper. */
+export const GLASS_LEVELS = [
+  { id: 'off', name: 'Solid', alpha: 1, blur: 0 },
+  { id: 'light', name: 'Light', alpha: 0.86, blur: 10 },
+  { id: 'medium', name: 'Medium', alpha: 0.72, blur: 16 },
+  { id: 'heavy', name: 'Heavy', alpha: 0.56, blur: 24 },
+];
+export function glassLevel(id) {
+  return GLASS_LEVELS.find(g => g.id === id) || GLASS_LEVELS[2];
+}
+
+/** Built-in wallpapers: CSS gradients, so nothing is fetched and nothing is stored. */
+export const WALLPAPERS = [
+  { id: 'none', name: 'None', css: '' },
+  { id: 'aurora', name: 'Aurora', css: 'radial-gradient(900px 600px at 10% 10%, rgba(116,212,255,.35), transparent 60%), radial-gradient(800px 600px at 90% 30%, rgba(109,230,176,.28), transparent 60%), radial-gradient(900px 700px at 50% 100%, rgba(140,120,255,.30), transparent 60%), linear-gradient(180deg, #0b1020, #101626)' },
+  { id: 'dusk', name: 'Dusk', css: 'linear-gradient(160deg, #1b1430 0%, #4a2a4f 35%, #c0634a 75%, #f0a46b 100%)' },
+  { id: 'ocean', name: 'Ocean', css: 'linear-gradient(180deg, #06182b 0%, #0c3b5e 45%, #1a7a8c 80%, #8fd3c7 100%)' },
+  { id: 'mist', name: 'Mist', css: 'radial-gradient(800px 500px at 20% 0%, rgba(255,255,255,.9), transparent 60%), radial-gradient(700px 600px at 100% 100%, rgba(170,200,255,.6), transparent 60%), linear-gradient(180deg, #e9eef6, #cfd9e8)' },
+  { id: 'paper', name: 'Paper', css: 'radial-gradient(rgba(42,27,18,.08) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, #f3ece0, #e6dccb)' },
+  { id: 'photo', name: 'Your photo', css: '' },
+];
+export function wallpaperById(id) {
+  return WALLPAPERS.find(w => w.id === id) || WALLPAPERS[0];
+}
+
+export const SCREENSAVER_AFTER = [[0, 'Never'], [2, '2 min'], [5, '5 min'], [10, '10 min'], [30, '30 min']];
+export const SCREENSAVER_MODES = [['clock', 'Big clock'], ['photos', 'Your photos'], ['wallpaper', 'Wallpaper']];
+
+/** Every photo in the planner, for the slideshow. Vision board first. */
+export function collectPhotos(s) {
+  const out = [...(s.year && s.year.board ? s.year.board : [])];
+  for (const k of ['goals', 'habits', 'trips', 'people']) for (const x of s[k] || []) if (x.photo) out.push(x.photo);
+  if (s.settings && s.settings.wallpaperPhoto) out.push(s.settings.wallpaperPhoto);
+  return [...new Set(out)];
+}
+
+/** Which overlay to show now, if any. Night dim wins; the screensaver needs idle time; the user's wake delay suspends both. */
+export function overlayMode(settings, { inNight, idleMs, awake }) {
+  if (awake) return null;
+  if (settings.nightDim && inNight) return 'night';
+  const after = Number(settings.screensaverAfter || 0);
+  if (after > 0 && idleMs >= after * 60000) return settings.screensaverMode || 'clock';
+  return null;
 }

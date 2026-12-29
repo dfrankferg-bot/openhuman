@@ -5,7 +5,7 @@
   --card-2: #f3eee6;        /* inset surfaces */
   --ink: #2a1b12;           /* text */
   --ink-2: #6b5d53;         /* secondary text */
-  --ink-3: #776a5c;           /* tertiary: 4.5:1 on cards */
+  --ink-3: #6f6355;           /* tertiary: 4.5:1 on cards and page */
   --line: #e3dccf;
   --side: #1e1109;          /* sidebar */
   --side-ink: #efe6dc;
@@ -292,6 +292,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .toast.show { opacity: 1; }
 #dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.2s; z-index: 70; border: 0; padding: 0; width: 100%; height: 100%; }
 #dim.on { opacity: 0.97; pointer-events: auto; }
+#dim.on.mode-photos, #dim.on.mode-wallpaper, #dim.on.mode-clock { opacity: 1; }
 #dim .night { position: absolute; inset: 0; display: grid; place-items: center; color: #8d9399; text-align: center; transition: transform 2s; }
 #dim .night .t { font-family: var(--num); font-weight: var(--display-weight); font-size: 140px; line-height: 1; }
 #dim .night .d { font-size: 20px; margin-top: 10px; opacity: 0.8; }
@@ -437,7 +438,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 
 /* ---------- GRAPHITE: dark, precise, glass over a fine grid ---------- */
 :root[data-theme="graphite"] {
-  --bg: #0e1013; --card: rgba(22, 25, 30, 0.72); --card-2: rgba(255, 255, 255, 0.05);
+  --bg: #0e1013; --card-rgb: 22, 25, 30; --card: rgba(var(--card-rgb), var(--glass-alpha, 0.72)); --card-2: rgba(255, 255, 255, 0.05);
   --ink: #e9edf2; --ink-2: #a3acb7; --ink-3: #8a939e; --line: rgba(255, 255, 255, 0.09);
   --side: #0b0d10; --side-ink: #d7dce3; --side-ink-2: #8a939e; --side-line: rgba(255, 255, 255, 0.06);
   --accent: #74d4ff; --accent-ink: #072433; --accent-text: #74d4ff; --bar: #74d4ff; --brown: #e9edf2; --btn-ink: #0e1013;
@@ -459,7 +460,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 :root[data-theme="graphite"] body { background-color: var(--bg); background-image: radial-gradient(900px 520px at 12% -8%, rgba(116, 212, 255, 0.16), transparent 60%), radial-gradient(760px 480px at 94% 106%, rgba(109, 230, 176, 0.09), transparent 60%), var(--bg-pattern); background-attachment: fixed; }
 :root[data-theme="graphite"] .card, :root[data-theme="graphite"] .day { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 46%); }
 :root[data-theme="graphite"] .page.enter .card, :root[data-theme="graphite"] .page.enter .day { backdrop-filter: none; -webkit-backdrop-filter: none; }
-:root[data-theme="graphite"] .card, :root[data-theme="graphite"] .day, :root[data-theme="graphite"] .modal { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+:root[data-theme="graphite"] .card, :root[data-theme="graphite"] .day, :root[data-theme="graphite"] .modal { backdrop-filter: blur(var(--glass-blur, 14px)); -webkit-backdrop-filter: blur(var(--glass-blur, 14px)); }
 :root[data-theme="graphite"] .btn { background: var(--brown); color: var(--btn-ink); }
 :root[data-theme="graphite"] .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 :root[data-theme="graphite"] .check.on, :root[data-theme="graphite"] .ch-days button:not(.off):not(.future), :root[data-theme="graphite"] .pill.on, :root[data-theme="graphite"] .rating button.on, :root[data-theme="graphite"] .spend-bars .col.now i, :root[data-theme="graphite"] .ticks i.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -482,8 +483,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 
 /* ---------- FROST: light, airy, frosted glass over soft colour fields ---------- */
 :root[data-theme="frost"] {
-  --bg: #eef2f7; --card: rgba(255, 255, 255, 0.58); --card-2: rgba(255, 255, 255, 0.55);
-  --ink: #141a24; --ink-2: #5b6878; --ink-3: #66717f; --line: rgba(20, 26, 36, 0.10);
+  --bg: #eef2f7; --card-rgb: 255, 255, 255; --card: rgba(var(--card-rgb), var(--glass-alpha, 0.58)); --card-2: rgba(255, 255, 255, 0.55);
+  --ink: #141a24; --ink-2: #5b6878; --ink-3: #5f6b79; --line: rgba(20, 26, 36, 0.10);
   --side: rgba(255, 255, 255, 0.55); --side-ink: #141a24; --side-ink-2: #5b6878; --side-line: rgba(20, 26, 36, 0.08);
   --accent: #3b6fd6; --accent-ink: #ffffff; --accent-text: #2f5bb8; --bar: #3b6fd6; --brown: #141a24; --btn-ink: #ffffff;
   --logo-bg: #141a24; --logo-ink: #ffffff;
@@ -501,7 +502,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
   --confetti: #4f7fe0, #7fb2ff, #2fae7a, #f0b429, #ffffff, #e05d78;
 }
 :root[data-theme="frost"] body { background-color: var(--bg); background-image: radial-gradient(700px 500px at 8% 0%, rgba(79, 127, 224, 0.18), transparent 60%), radial-gradient(600px 500px at 95% 100%, rgba(120, 200, 255, 0.22), transparent 60%), radial-gradient(500px 400px at 60% 40%, rgba(255, 190, 150, 0.12), transparent 60%); background-attachment: fixed; }
-:root[data-theme="frost"] .card, :root[data-theme="frost"] .day, :root[data-theme="frost"] .side, :root[data-theme="frost"] .modal, :root[data-theme="frost"] .capture { backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); }
+:root[data-theme="frost"] .card, :root[data-theme="frost"] .day, :root[data-theme="frost"] .side, :root[data-theme="frost"] .modal, :root[data-theme="frost"] .capture { backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.3); -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(1.3); }
 :root[data-theme="frost"] .side { border-right: 1px solid rgba(255, 255, 255, 0.7); }
 :root[data-theme="frost"] .brand .logo { background: var(--ink); color: #fff; }
 :root[data-theme="frost"] .nav.active { background: var(--ink); color: #fff; }
@@ -509,7 +510,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 :root[data-theme="frost"] .btn.ghost { background: rgba(255, 255, 255, 0.6); color: var(--ink); border-color: rgba(255, 255, 255, 0.9); }
 :root[data-theme="frost"] .check.on, :root[data-theme="frost"] .pill.on, :root[data-theme="frost"] .rating button.on, :root[data-theme="frost"] .ch-days button:not(.off):not(.future), :root[data-theme="frost"] .ticks i.on, :root[data-theme="frost"] .spend-bars .col.now i { background: var(--accent); color: #fff; border-color: var(--accent); }
 :root[data-theme="frost"] .bar { background: rgba(20, 26, 36, 0.08); } :root[data-theme="frost"] .bar > i { background: linear-gradient(90deg, #3b6fd6, #5a8ee6); }
-:root[data-theme="frost"] .chip { background: rgba(20, 26, 36, 0.06); color: var(--ink-2); } :root[data-theme="frost"] .chip.accent { background: var(--tag-blue); color: #2f5bb8; } :root[data-theme="frost"] .chip.green { color: #166b48; } :root[data-theme="frost"] .chip.yellow { color: #7a4f0b; } :root[data-theme="frost"] .chip.rose { color: #a8364f; }
+:root[data-theme="frost"] .chip { background: rgba(20, 26, 36, 0.06); color: #4e5a69; } :root[data-theme="frost"] .chip.accent { background: var(--tag-blue); color: #2f5bb8; } :root[data-theme="frost"] .chip.green { color: #166b48; } :root[data-theme="frost"] .chip.yellow { color: #7a4f0b; } :root[data-theme="frost"] .chip.rose { color: #a8364f; }
 :root[data-theme="frost"] .tile { background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.8); }
 :root[data-theme="frost"] .seg, :root[data-theme="frost"] .emoji, :root[data-theme="frost"] .wk-strip .slot { background: rgba(20, 26, 36, 0.05); }
 :root[data-theme="frost"] .seg button.on { background: #fff; }
@@ -636,3 +637,194 @@ button.label { min-height: 44px; display: inline-flex; align-items: center; }
   .big { overflow-wrap: anywhere; }
   .grid { grid-template-columns: 1fr !important; }
 }
+
+
+/* ---------- Appearance: glass, wallpaper, screensaver ---------- */
+/* Glass on the solid themes: cards go translucent over the wallpaper only when a glass level is chosen. */
+:root[data-theme="cream"] { --card-rgb: 251, 249, 245; }
+:root[data-theme="mono"] { --card-rgb: 255, 255, 255; }
+:root[data-glass="light"], :root[data-glass="medium"], :root[data-glass="heavy"] { --card: rgba(var(--card-rgb), var(--glass-alpha)); }
+:root[data-glass="light"] .card, :root[data-glass="medium"] .card, :root[data-glass="heavy"] .card,
+:root[data-glass="light"] .day, :root[data-glass="medium"] .day, :root[data-glass="heavy"] .day,
+:root[data-glass="light"] .modal, :root[data-glass="medium"] .modal, :root[data-glass="heavy"] .modal { backdrop-filter: blur(var(--glass-blur)) saturate(1.2); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2); }
+:root[data-glass="off"] .card, :root[data-glass="off"] .day, :root[data-glass="off"] .modal, :root[data-glass="off"] .side, :root[data-glass="off"] .capture { backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-glass="off"] { --card: rgb(var(--card-rgb)); }
+:root[data-theme="mono"][data-glass] .card, :root[data-theme="mono"][data-glass] .day { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Wallpaper: painted on a fixed layer under everything, with a theme-coloured scrim so text keeps its contrast. */
+:root[data-wallpaper="on"] body { background-image: none; background-color: var(--bg); }
+:root[data-wallpaper="on"] body::before { content: ''; position: fixed; inset: 0; z-index: -2; background: var(--wall) center / cover no-repeat; }
+:root[data-wallpaper="on"] body::after { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--bg); opacity: var(--wall-dim, 0.45); }
+:root[data-wallpaper="on"] #app { position: relative; z-index: 0; }
+:root[data-wallpaper="on"][data-theme="graphite"] .side, :root[data-wallpaper="on"][data-theme="cream"] .side, :root[data-wallpaper="on"][data-theme="mono"] .side { background: color-mix(in srgb, var(--side) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.wall-opts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.wall-opt { border-radius: 12px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--card-2); text-align: left; }
+.wall-opt.on { border-color: var(--accent); }
+.wall-opt .sw { height: 64px; background-size: cover; background-position: center; display: grid; place-items: center; color: var(--ink-2); }
+.wall-opt .nm { padding: 8px 10px; font-size: 13px; }
+.range { display: flex; align-items: center; gap: 12px; }
+.range input[type=range] { flex: 1; accent-color: var(--accent); height: 44px; }
+.range output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+/* Screensaver modes on the overlay */
+#dim { background: #000; }
+#dim .ss-photo { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.4s; }
+#dim.mode-photos .ss-photo, #dim.mode-wallpaper .ss-photo { opacity: 1; }
+#dim.mode-photos .night, #dim.mode-wallpaper .night { place-items: end start; padding: 0 0 40px 48px; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+#dim.mode-photos .night .t, #dim.mode-wallpaper .night .t { font-size: 96px; }
+#dim.mode-clock { background: var(--bg); }
+#dim.mode-clock .night { color: var(--ink); }
+#dim.mode-clock .night .d { color: var(--ink-2); }
+#dim.mode-night .night .t { color: #8d9399; }
+@media (max-width: 1100px) { .wall-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- designing-in-code pass ---------- */
+/* Tokens for the literals that were bypassing the variables. Values are unchanged, so nothing re-renders differently. */
+:root {
+  --radius-xs: 10px; --radius-ctl: 12px; --radius-m: 14px; --radius-l: 22px; --radius-cell: 8px; --radius-tight: 6px; --radius-pill: 999px;
+  --on-dark: #ffffff;                 /* text on brown / ink fills */
+  --knob: #ffffff;                    /* switch thumb */
+  --chip-green-ink: #44583a; --chip-yellow-ink: #6b5f1e; --chip-rose-ink: #7a3f36;
+  --side-ink-3: #b5a79a;
+  --overlay: #000000; --overlay-ink: #8d9399;
+  --modal-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  --knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --night-text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.capture, .btn, .seg, .toast, .rating button, .sticky, .theme-opt, .avatar, .trip-hero .tripphoto, .person .top .emoji { border-radius: var(--radius-m); }
+.btn.small, .seg button, .nav-range > button:not(.btn), .add-link, .spend-bars .col i, .emoji, .history .h { border-radius: var(--radius-xs); }
+.nav, .icon-btn, .habit-quick button, .goal-card .cover, .habit-card .cover, .ch-days button, .trip-hero .box, .field input, .field select, .field textarea, .wk-strip .slot, .wall-opt, .board .shot, .board .add { border-radius: var(--radius-ctl); }
+.chip, .bar, .bar > i, .day.today .day-head .num, .meal-grid .mhead.today b, .switch, .pill { border-radius: var(--radius-pill); }
+.habit-grid td.cell button { border-radius: var(--radius-cell); }
+.cover .pick, .board .shot .x { border-radius: var(--radius-tight); }
+.modal { border-radius: var(--radius-l); box-shadow: var(--modal-shadow); }
+.btn, .check.on, .pill.on, .rating button.on, .ch-days button, .toast { color: var(--on-dark); }
+.chip.green, .done-chip { color: var(--chip-green-ink); } .chip.yellow { color: var(--chip-yellow-ink); } .chip.rose { color: var(--chip-rose-ink); }
+.side .clock .date { color: var(--side-ink-3); }
+.switch::after { background: var(--knob); box-shadow: var(--knob-shadow); }
+#dim { background: var(--overlay); }
+#dim .night, #dim.mode-night .night .t { color: var(--overlay-ink); }
+#dim.mode-photos .night, #dim.mode-wallpaper .night { color: var(--on-dark); text-shadow: var(--night-text-shadow); }
+/* Theme rules that repeated a token's value as a literal now read the token. */
+:root[data-theme="graphite"] .nav.active { background: var(--tag-blue); }
+:root[data-theme="frost"] .brand .logo, :root[data-theme="frost"] .nav.active { color: var(--btn-ink); }
+:root[data-theme="frost"] .check.on, :root[data-theme="frost"] .pill.on, :root[data-theme="frost"] .rating button.on, :root[data-theme="frost"] .ch-days button:not(.off):not(.future) { color: var(--btn-ink); }
+:root[data-theme="frost"] .chip.accent { color: var(--accent-text); } :root[data-theme="frost"] .chip.green { color: var(--good); }
+:root[data-theme="frost"] .habit-grid td.cell button.on { background: var(--accent); border-color: var(--accent); }
+:root[data-theme="frost"] .seg button.on { background: rgb(var(--card-rgb)); }
+:root[data-theme="frost"] .wheel path.area { stroke: var(--on-dark); }
+:root[data-theme="mono"] .pill.on, :root[data-theme="mono"] .rating button.on, :root[data-theme="mono"] .ch-days button:not(.off):not(.future), :root[data-theme="mono"] .trip-hero { color: var(--btn-ink); }
+:root[data-theme="mono"] .day.today .day-head .num, :root[data-theme="mono"] .meal-grid .mhead.today b { color: var(--accent-ink); }
+/* Semantic elements: lists, links and headings keep the exact look of the divs and buttons they replaced. */
+ul.list, ul.plain-list { list-style: none; margin: 0; padding: 0; }
+li.item, li.empty, li.list { list-style: none; }
+a.nav, a.btn, a.tile { text-decoration: none; }
+a.tile { color: inherit; }
+h2.label { margin: 0; }
+/* The inline add-a-step inputs: one class instead of five copies of an inline style, and a 44px floor. */
+.field-inline { flex: 1; min-width: 0; background: var(--card-2); border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 10px 12px; min-height: 44px; }
+:root[data-theme="graphite"] .field-inline { background: rgba(255, 255, 255, 0.04); color: var(--ink); }
+:root[data-theme="mono"] .field-inline { border-radius: 3px; }
+/* States the skill asks for */
+.ch-days button:disabled { cursor: default; }
+.toast button { min-height: 44px; }
+/* Responsive from 360px: the settings rows wrap, the fade slider is fluid, dialog fields stack, the overlay clock scales. */
+.kv { flex-wrap: wrap; }
+.range { flex: 1 1 220px; max-width: 320px; }
+#dim .night .t { font-size: clamp(56px, 18vw, 140px); }
+#dim.mode-photos .night .t, #dim.mode-wallpaper .night .t { font-size: clamp(44px, 12vw, 96px); }
+@media (max-width: 480px) {
+  .field-row { grid-template-columns: 1fr; }
+  .field { min-width: 0; }
+  .modal { padding: 18px; }
+  .wall-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #dim.mode-photos .night, #dim.mode-wallpaper .night { padding: 0 0 24px 20px; }
+}
+
+/* ---------- improving-ui pass ---------- */
+/* Build-side polish only: hierarchy, 4px rhythm, one type scale, shared radii, pressed/disabled states.
+   Theme rules above are more specific, so each theme keeps its own shape (frost pills, mono hairlines). */
+
+/* 1. Hierarchy — one loudest thing per screen; card headers share one height so titles line up across columns. */
+.home-hero .big { font-size: 34px; }                                     /* was 40px mono and overflowed its card; the greeting stays the single 46px element */
+.card > .label:first-child { min-height: 44px; display: flex; align-items: center; }  /* same header height whether or not a card has a button */
+h3, .sticky h3 { font-size: 18px; }                                      /* every card title at one size (was 17/18/browser default) */
+
+/* 2. Spacing — a 4px scale; more room between groups than inside them. */
+.main { padding: 24px 28px 40px; }
+.side { padding: 16px 12px; }
+.brand { padding-bottom: 8px; }
+.topbar { margin-bottom: 16px; }
+.page-head { margin: 8px 0 20px; }
+.toolbar { margin-bottom: 16px; }
+.stack { gap: 8px; }                                                     /* items in a group sit closer than groups (16px grid gap) */
+.week { gap: 12px; }
+.empty { padding: 24px 20px; }
+.cat-row { padding: 12px 0; }
+.btn { padding: 12px 16px; }
+.seg button { padding: 8px 16px; }
+.modal h2 { margin-bottom: 16px; }
+.field { margin-bottom: 16px; }
+.modal .actions { margin-top: 20px; }                                     /* actions are a separate group from the fields */
+
+/* 3. Typography — 16px body for arm's-length reading; scale 12 / 13 / 14 / 15 / 16 / 18 / 30 / 34 / 46 / 52. */
+body { font-size: 16px; line-height: 1.4; }
+.capture input { font-size: inherit; }
+.nav { font-size: 15px; }
+.day .tile { font-size: 14px; }                                          /* was 13.5px */
+.tile .time { font-size: 14px; }                                          /* was 0.92em = 13.8px */
+.spend-bars .col small, .wk-strip .slot .wd, .wheel text.focus { font-size: 12px; }   /* 11px is below the floor at a metre */
+
+/* 4. Alignment & consistency — radii come from the two theme tokens; nested corners step down by the padding. */
+.btn, .capture, .seg, .rating button, .sticky, .theme-opt, .nav, .habit-quick button, .icon-btn, .add-link, .wall-opt,
+.cover, .goal-card .cover, .habit-card .cover, .board .shot, .board .add, .trip-hero .box, .trip-hero .tripphoto,
+.field input, .field select, .field textarea, .wk-strip .slot, .history .h, .ch-days button, .avatar, .person .top .emoji,
+.nav-range > button:not(.btn) { border-radius: var(--radius-s); }
+.btn.small, .seg button, .emoji, .cover .pick, .board .shot .x { border-radius: max(3px, calc(var(--radius-s) - 4px)); }
+.habit-grid td.cell button { border-radius: max(3px, calc(var(--radius-s) - 2px)); }
+.modal { border-radius: calc(var(--radius) + 4px); }
+.list .item .grow { flex: 1 1 72px; }                                     /* amounts stay on the name line (basis was 110px and pushed "$29" down) */
+.list > .item:has(> .check):has(> .chip) .grow { flex-basis: calc(100% - 90px); }  /* money rows (check + status chip + amount) always break the same way: name line, then status left / amount right */
+.habit-grid table { border-spacing: 5px 8px; }                            /* 44px cells x 14 days fit without a horizontal scroll */
+.ticks + .row { font-size: 14px; flex-wrap: wrap; row-gap: 2px; }          /* chart caption, not body copy */
+
+/* 5. Touch targets found under 44px by measurement. */
+.nav { min-height: 44px; }                                                /* was 40px */
+.btn.small { min-width: 44px; }                                           /* "+ Add" measured 42px wide */
+.habit-grid td.cell button { min-width: 44px; }                           /* cells measured 42px wide */
+.day .tile .check::before { inset: -9px; }                                /* 26px check + halo = 44px */
+.switch::before { content: ''; position: absolute; inset: -6px 0; }       /* 32px switch gets a 44px hit area */
+form[data-form] > input { min-height: 44px; }                             /* inline "+ Add a step" inputs measured 42px */
+
+/* 6. States — every tappable thing answers the finger; disabled reads as disabled. */
+.list > button.item, .theme-opt, .wall-opt, .cover .pick, .board .add, .board .shot .x, .tile > button.title, .list .item > button.grow, .switch { transition: transform 120ms var(--ease-out), background-color 140ms, filter 140ms; }
+.list > button.item:active, .theme-opt:active, .wall-opt:active, .cover .pick:active, .board .add:active, .board .shot .x:active { transform: scale(0.98); }
+.list > button.item:active { background: var(--card-2); border-radius: var(--radius-s); }
+.list .item > button.grow:active, .tile > button.title:active { opacity: 0.7; }
+.switch:active { filter: brightness(1.15); }
+button[disabled] { cursor: default; pointer-events: none; }
+.ch-days button[disabled] { background: transparent; border: 1px dashed var(--ink-3); color: var(--ink-2); }
+
+/* ---------- refining pass ---------- */
+/* Gate failures measured with Playwright at 1280×800 and 820×1180 after the other passes; each rule names what it fixes. */
+/* Touch targets: plan-day and week-strip checks reach 44px through their hit area (26px + 2×9, 22px + 2×11); the 32px switch gets the same (+2×6). */
+.day .tile .check::before { inset: -9px; }
+.wk-strip .tile .check::before { inset: -11px; }
+.switch::before { content: ''; position: absolute; inset: -6px -4px; }
+/* Buttons in a flex row never shrink below their label ("Clear bought" lost 4px next to a full-width add link). */
+.row > .btn { flex: none; }
+/* Screen-reader-only text: habit grid header cells, and the sidebar labels when the rail collapses (≤900px) so its 20 links keep their names. */
+.vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 900px) { .nav { position: relative; } .nav .nav-label { display: block; position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); } }
+/* Form outcomes: a field the browser has rejected shows it in the field as well as in the native bubble. */
+.field :is(input, textarea, select):user-invalid, :root[data-theme] .field :is(input, textarea, select):user-invalid:focus-visible { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 24%, transparent); }
+/* Travel hero: it shares its row with the budget card, so the row splits 3:2, the photo narrows, the countdown sizes to its number, the Out/Home boxes stack when there is no room, and a long trip name wraps instead of pushing the countdown out of the card. */
+.grid.cols-2:has(> .trip-hero) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.trip-hero { grid-template-columns: minmax(0, 1fr) auto; }
+.trip-hero .photo-col { grid-template-columns: 110px minmax(0, 1fr); }
+.trip-hero .photo-col > div { min-width: 0; }
+.trip-hero .trip-name { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.05; margin-top: 10px; overflow-wrap: anywhere; }
+.trip-hero .photo-col .grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.trip-hero .countdown { border-left: 1px dashed var(--side-line); padding-left: 20px; min-width: 96px; }
+@media (max-width: 900px) { .grid.cols-2:has(> .trip-hero) { grid-template-columns: 1fr; } .trip-hero .photo-col { grid-template-columns: 150px minmax(0, 1fr); } }
+/* contrast floor: streak and chip ink on the pale frost tiles */
+:root[data-theme="frost"] .habit-quick button .streak, :root[data-theme="frost"] .chip { color: #4e5a69; }
+:root[data-theme="frost"] .chip.green { color: #166b48; } :root[data-theme="frost"] .chip.yellow { color: #7a4f0b; } :root[data-theme="frost"] .chip.rose { color: #a8364f; } :root[data-theme="frost"] .chip.accent { color: #2f5bb8; }

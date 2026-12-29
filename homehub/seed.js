@@ -177,7 +177,7 @@ export function seedState(today = new Date()) {
     { id: uid('pe'), name: 'Grandad Joe', emoji: '🎣', relation: 'Family', birthday: bd(3, 14, yr - 84), lastContact: rel(-15), every: 10, note: 'Prefers a proper phone call to messages.', gifts: 'Fishing magazine subscription' },
     { id: uid('pe'), name: 'Sophie', emoji: '💼', relation: 'Work', birthday: '', lastContact: rel(-1), every: 30, note: 'Mentor. Monthly call.', gifts: '' },
   ];
-  return { version: STATE_VERSION, created: t, settings: { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', showSeed: true }, inbox: [], plan, habits, goals, challenges, meals, grocery, money, trips, year, routines, projects, notes, reset, bucket, workouts, library, learning, chores, people };
+  return { version: STATE_VERSION, created: t, settings: { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', showSeed: true, glass: 'medium', wallpaper: 'none', wallpaperPhoto: '', wallpaperDim: 45, screensaverAfter: 0, screensaverMode: 'clock' }, inbox: [], plan, habits, goals, challenges, meals, grocery, money, trips, year, routines, projects, notes, reset, bucket, workouts, library, learning, chores, people };
 }
 
 export function emptyState(today = new Date()) {

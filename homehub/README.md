@@ -53,6 +53,8 @@ Settings → Look switches between four complete themes, each with its own type,
 - **Mono**: editorial. No cards, hairline rules and 2px section bars, Archivo in tight uppercase, mono numbers, a single signal orange.
 - **Cream**: the warm paper planner with Instrument Serif headings and a handwritten accent.
 
+**Wallpaper, glass and screensaver** (Settings → Wallpaper): six built-in gradient wallpapers or a photo from the tablet (stored on-device at about 40 KB), a fade slider that keeps text readable over it, four glass levels from solid to heavy that set how see-through the cards are and how much they blur, and a screensaver that starts after 2 to 30 idle minutes showing a big clock, a slideshow of every photo in the planner, or the wallpaper. Night dim still takes over at night. Any tap or key wakes it.
+
 Themes live in `styles.css` under `:root[data-theme=…]`; everything else reads CSS variables, so a new theme is one block. Each theme defines `--ink-3` (tertiary text), `--accent-text` (accent used as text) and `--bar` (progress fills) at contrast-safe values; keep that when adding one.
 
 ## Photos
