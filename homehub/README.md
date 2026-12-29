@@ -42,6 +42,8 @@ The tablet only needs a browser and a URL. Pick one way to host the files, then 
 3. On the tablet: **Settings → Display → Screen timeout → Never** (or 30 min) and turn auto-rotate off in landscape. Keep it plugged in.
 4. In the hub's own **Settings** page, set the greeting name and currency, and switch off the sample data with **Clear all** when you are ready to start fresh.
 
+The manifest pins the installed app to landscape on purpose: the hub is designed for a landscape wall mount at 1280×800 and up, and every layout decision assumes it. Narrow and portrait widths still work as a safety net, but they are not the product. (WCAG 1.3.4 treats a fixed orientation as a failure unless the orientation is essential; here the mount makes it essential.)
+
 ApoloSign tablets ship with stock Android 11 to 15 depending on the model and a 1280×800 or 1920×1200 landscape screen. The layout is tuned for 1280×800 first and scales up from there.
 
 ## Looks

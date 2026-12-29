@@ -343,3 +343,11 @@ test('appearance helpers: glass, wallpaper, photos, overlay mode', () => {
   const n = L.normalizeState({});
   assert.equal(n.settings.glass, 'medium'); assert.equal(n.settings.wallpaper, 'none'); assert.equal(n.settings.screensaverAfter, 0);
 });
+
+test('seed leaves the water habit unticked today so the demo matches the morning story', () => {
+  const s = seedState(D(2026, 12, 25));
+  const water = s.habits.find(h => h.name.startsWith('Drink'));
+  assert.equal(water.days.includes('2026-12-25'), false);
+  assert.equal(water.days.includes('2026-12-24'), true);
+  assert.ok(s.routines.some(r => r.name === 'Sunday wind-down'));
+});

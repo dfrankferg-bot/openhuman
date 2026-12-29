@@ -643,7 +643,7 @@ button.label { min-height: 44px; display: inline-flex; align-items: center; }
 /* Glass on the solid themes: cards go translucent over the wallpaper only when a glass level is chosen. */
 :root[data-theme="cream"] { --card-rgb: 251, 249, 245; }
 :root[data-theme="mono"] { --card-rgb: 255, 255, 255; }
-:root[data-glass="light"], :root[data-glass="medium"], :root[data-glass="heavy"] { --card: rgba(var(--card-rgb), var(--glass-alpha)); }
+:root[data-glass="light"], :root[data-glass="heavy"] { --card: rgba(var(--card-rgb), var(--glass-alpha)); }
 :root[data-glass="light"] .card, :root[data-glass="medium"] .card, :root[data-glass="heavy"] .card,
 :root[data-glass="light"] .day, :root[data-glass="medium"] .day, :root[data-glass="heavy"] .day,
 :root[data-glass="light"] .modal, :root[data-glass="medium"] .modal, :root[data-glass="heavy"] .modal { backdrop-filter: blur(var(--glass-blur)) saturate(1.2); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2); }
@@ -828,3 +828,20 @@ button[disabled] { cursor: default; pointer-events: none; }
 /* contrast floor: streak and chip ink on the pale frost tiles */
 :root[data-theme="frost"] .habit-quick button .streak, :root[data-theme="frost"] .chip { color: #4e5a69; }
 :root[data-theme="frost"] .chip.green { color: #166b48; } :root[data-theme="frost"] .chip.yellow { color: #7a4f0b; } :root[data-theme="frost"] .chip.rose { color: #a8364f; } :root[data-theme="frost"] .chip.accent { color: #2f5bb8; }
+
+/* ---------- walkthrough fixes ---------- */
+.modal { background: rgb(var(--card-rgb, 251, 249, 245)); backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid var(--line); }
+:root[data-theme="graphite"] .modal { background: #171a1f; }
+.modal .field label, .modal label.row { font-size: 15px; }
+.habit-quick button.on { background: var(--tag-green); }
+.habit-quick button .done-text { text-decoration: line-through; color: var(--ink-2); }
+.habit-quick button .done-mark { width: 26px; height: 26px; border-radius: 50%; background: var(--good); color: #fff; display: inline-grid; place-items: center; flex: none; }
+.habit-quick button .done-mark svg { width: 14px; height: 14px; } .habit-quick button .done-mark svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.hero-note .overdue-note { color: var(--bad); font-weight: 600; }
+.list .item .sub { font-size: 15px; }
+.safe-today { border-top: 1px solid var(--line); padding-top: 12px; }
+.home-hero .stat .muted b { color: var(--ink); }
+.empty.compact .btn { margin-top: 4px; }
+.hero-note .overdue-note { color: var(--bad-text, var(--bad)); }
+:root[data-theme="cream"], :root { --bad-text: #9e4530; }
+:root[data-theme="graphite"] { --bad-text: #ff8096; } :root[data-theme="frost"] { --bad-text: #a8364f; } :root[data-theme="mono"] { --bad-text: #bf3a14; }

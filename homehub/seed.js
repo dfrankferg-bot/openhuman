@@ -26,7 +26,7 @@ export function seedState(today = new Date()) {
   ];
   const habitDays = (skip = []) => Array.from({ length: 30 }, (_, i) => rel(-i)).filter((_, i) => !skip.includes(i % 7));
   const habits = [
-    { id: uid('h'), name: 'Drink 2L of water', emoji: '💧', cadence: 'Every day', why: 'Clear skin and steady energy', days: habitDays([]) },
+    { id: uid('h'), name: 'Drink 2L of water', emoji: '💧', cadence: 'Every day', why: 'Clear skin and steady energy', days: habitDays([]).filter(d => d !== rel(0)) },
     { id: uid('h'), name: '10k steps', emoji: '👟', cadence: 'Every day', why: 'Move every day, even on desk days', days: habitDays([3]) },
     { id: uid('h'), name: 'Pilates or gym', emoji: '🧘', cadence: 'A few times a week', why: 'Strong, not just thin', days: habitDays([1, 3, 5]) },
     { id: uid('h'), name: 'Read before bed', emoji: '📖', cadence: 'Every day', why: 'Less scrolling, better sleep', days: habitDays([2, 6]) },
@@ -111,7 +111,7 @@ export function seedState(today = new Date()) {
   const routines = [
     { id: uid('r'), name: 'Morning routine', emoji: '🌅', when: 'morning', steps: [{ id: uid('rs'), text: 'Glass of water' }, { id: uid('rs'), text: 'Open the curtains, 5 min of light' }, { id: uid('rs'), text: 'Stretch' }, { id: uid('rs'), text: 'Look at today in Plan' }], log: { [rel(-1)]: [], [rel(-2)]: [] } },
     { id: uid('r'), name: 'Evening wind-down', emoji: '🌙', when: 'evening', steps: [{ id: uid('rs'), text: 'Kitchen reset' }, { id: uid('rs'), text: 'Lay out tomorrow' }, { id: uid('rs'), text: 'Phone on the charger, out of the bedroom' }, { id: uid('rs'), text: 'Read 10 pages' }], log: {} },
-    { id: uid('r'), name: 'Sunday reset', emoji: '🧺', when: 'weekly', steps: [{ id: uid('rs'), text: 'Laundry on' }, { id: uid('rs'), text: 'Plan the meals' }, { id: uid('rs'), text: 'Check the money page' }, { id: uid('rs'), text: 'Water the plants' }], log: {} },
+    { id: uid('r'), name: 'Sunday wind-down', emoji: '🧺', when: 'weekly', steps: [{ id: uid('rs'), text: 'Laundry on' }, { id: uid('rs'), text: 'Plan the meals' }, { id: uid('rs'), text: 'Check the money page' }, { id: uid('rs'), text: 'Water the plants' }], log: {} },
   ];
   routines[0].log[rel(-1)] = routines[0].steps.map(x => x.id); routines[0].log[rel(-2)] = routines[0].steps.slice(0, 3).map(x => x.id);
   const projects = [
