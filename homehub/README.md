@@ -5,11 +5,13 @@ A calm, cream-coloured family life planner built for a wall-mounted Android tabl
 Pages, grouped as in the sidebar:
 
 - **Home**: today's plan, habits to tick, routines, tonight's dinner, grocery progress, chores due, bills coming up, goals, inbox of caught thoughts.
-- **Productivity**: **Plan** (week board and day view, weekly repeats), **Habits** (30-day tap grid, streaks), **Routines** (morning, evening, weekly step lists that reset daily), **Projects** (doing / someday / done with tasks), **Notes** (sticky notes, pinned first), **Reset** (weekly reset checklist with wins, one thing to drop, and history).
+- **Productivity**: **Plan** (week board and day view, weekly repeats), **Habits** (tap grid with 14, 21 or 30 days per page depending on screen width, streaks), **Routines** (morning, evening, weekly step lists that reset daily), **Projects** (doing / someday / done with tasks), **Notes** (sticky notes, pinned first), **Weekly reset** (checklist with wins, one thing to drop, and history).
 - **Vision**: **Your year** (life wheel: rate each area, pick focus areas, word of the year), **Goals** (cards with steps or a number target), **Bucket list**.
 - **Self-care**: **Challenges** (30-day style daily tasks), **Workouts** (week strip, minutes, four-week bars), **Meals** (week grid plus grocery list).
 - **Lifestyle**: **Money** (left to spend, safe-to-spend today, six-month bars, budgets, bills, money in), **Library** (books, shows, films, podcasts: up next / in progress / finished with ratings), **Learning** (courses and skills with lesson counts), **Travel** (countdown, trip budget by category, to do, packing), **Household** (chores on a rhythm: tick and the clock restarts), **People** (birthdays coming up, who to reach out to, gift ideas).
-- **Settings**: greeting, currency, night dim hours, workouts-a-week target, full screen, backup, restore, clear, reload sample.
+- **Settings**: look (theme), greeting, currency, clock format, night dim hours, workouts-a-week target, full screen, backup, restore, clear, reload sample.
+
+Every delete (a task, a grocery item, a goal, a photo) shows an Undo toast for seven seconds instead of asking first. Every tap target is at least 44px, text and controls meet WCAG 2.2 AA contrast in all four themes, icon buttons have accessible names, modals trap focus, and the night overlay wakes on any key or tap.
 
 Design is modelled on the layout of Templates by Gabi's Life Planner (sidebar + hubs, powder-blue selection, serif headings, cream cards). All code and sample content here is original.
 
@@ -51,7 +53,7 @@ Settings → Look switches between four complete themes, each with its own type,
 - **Mono**: editorial. No cards, hairline rules and 2px section bars, Archivo in tight uppercase, mono numbers, a single signal orange.
 - **Cream**: the warm paper planner with Instrument Serif headings and a handwritten accent.
 
-Themes live in `styles.css` under `:root[data-theme=…]`; everything else reads CSS variables, so a new theme is one block.
+Themes live in `styles.css` under `:root[data-theme=…]`; everything else reads CSS variables, so a new theme is one block. Each theme defines `--ink-3` (tertiary text), `--accent-text` (accent used as text) and `--bar` (progress fills) at contrast-safe values; keep that when adding one.
 
 ## Photos
 

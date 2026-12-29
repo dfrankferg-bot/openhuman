@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Home Hub</title>
-<meta name="claude:search" content="Home Hub is a calm cream-coloured family life planner made for a wall-mounted Android tablet. It has a week plan, habit grid, goals with progress bars, daily challenges, a meal plan with a grocery list, a monthly money page with bills and budgets, trip planning, and a life wheel for the year. Everything is tapped on screen and saved on the device. It resembles aesthetic Notion life planners and smart home hub dashboards.">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#1e1109">
+<meta name="claude:search" content="Home Hub is a family life planner made for a wall-mounted Android tablet, with four looks: dark graphite glass, light frost, editorial mono and a cream paper planner. It has a week plan, habit grid, goals with progress bars, daily challenges, a meal plan with a grocery list, a monthly money page with bills and budgets, trip planning, and a life wheel for the year. Everything is tapped on screen and saved on the device. It resembles aesthetic Notion life planners and smart home hub dashboards.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d10">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,8 +22,8 @@
 </div>
 <div id="modal-root"></div>
 <input type="file" id="photo-input" accept="image/*" hidden>
-<div class="toast" id="toast"></div>
-<div id="dim"><div class="night"><div class="t" id="night-time"></div><div class="d" id="night-date"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button id="dim" type="button" aria-label="Wake the screen"><span class="night"><span class="t" id="night-time"></span><span class="d" id="night-date"></span></span></button>
 <script type="module" src="app.js"></script>
 </body>
 </html>

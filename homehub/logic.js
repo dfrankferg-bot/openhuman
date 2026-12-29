@@ -418,7 +418,7 @@ export function normalizeState(s) {
   out.reset = out.reset && typeof out.reset === 'object' ? out.reset : { items: [], lastReset: null, wins: '', drop: '', history: [] };
   if (!Array.isArray(out.reset.items)) out.reset.items = [];
   if (!Array.isArray(out.reset.history)) out.reset.history = [];
-  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', ...(out.settings || {}) };
+  out.settings = { name: 'our home', nightStart: '22:30', nightEnd: '06:30', nightDim: true, workoutTarget: 3, theme: 'graphite', hourCycle: 'auto', showSeed: false, ...(out.settings || {}) };
   if (!THEMES.some(t => t.id === out.settings.theme)) out.settings.theme = 'graphite';
   return out;
 }
@@ -430,3 +430,14 @@ export const THEMES = [
   { id: 'mono', name: 'Mono', blurb: 'Editorial hairlines, one signal colour.', sw: ['#111111', '#f7f7f5', '#f2572b', '#111111'] },
   { id: 'cream', name: 'Cream', blurb: 'Warm paper planner. Serif headings.', sw: ['#1e1109', '#efebe4', '#b9cfe2', '#2a1b12'] },
 ];
+
+/** "1 thing" / "3 things". */
+export function plural(n, word, plural = word + 's') {
+  return `${n} ${n === 1 ? word : plural}`;
+}
+/** Habit grid columns that keep each cell at least ~44px wide: 14 on a 1280 tablet, 21 at 1500+, 30 at 1900+. */
+export function habitColumns(viewportWidth) {
+  if (viewportWidth >= 1900) return 30;
+  if (viewportWidth >= 1500) return 21;
+  return 14;
+}

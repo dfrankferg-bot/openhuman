@@ -311,3 +311,16 @@ test('theme setting defaults to graphite and rejects unknown ids', () => {
   assert.deepEqual(L.THEMES.map(t => t.id), ['graphite', 'frost', 'mono', 'cream']);
   assert.ok(L.THEMES.every(t => t.sw.length === 4 && t.name && t.blurb));
 });
+
+test('plural and habit grid columns', () => {
+  assert.equal(L.plural(1, 'thing'), '1 thing');
+  assert.equal(L.plural(0, 'thing'), '0 things');
+  assert.equal(L.plural(2, 'day'), '2 days');
+  assert.equal(L.habitColumns(1280), 14);
+  assert.equal(L.habitColumns(1499), 14);
+  assert.equal(L.habitColumns(1500), 21);
+  assert.equal(L.habitColumns(1920), 30);
+  assert.equal(L.normalizeState({}).settings.hourCycle, 'auto');
+  assert.equal(L.normalizeState({}).settings.showSeed, false);
+  assert.equal(L.normalizeState({ settings: { showSeed: true } }).settings.showSeed, true);
+});
