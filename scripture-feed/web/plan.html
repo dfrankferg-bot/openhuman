@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scripture feed apps plan</title>
+<meta name="claude:search" content="Product and engineering plan for three vertical-scroll scripture apps modelled on Scroll the Bible and BibleScroll: a Torah app, a Dhammapada and Pāli canon app, and a Bhagavad Gītā app. Covers what the template apps' reviews complain about and how each app fixes it, which source texts and commentaries are openly licensed in which languages, the correctness and review workflow, the shared Expo architecture, milestones, risks and where the code should live. A written plan with tables, not a prototype.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a single reading column with a sticky section index; tables carry the decisions. */
+  --paper:#f6f3ec; --paper-2:#ebe6da; --ink:#1c1915; --ink-2:#5c564c; --line:#d6cdbb; --accent:#2f4fa2; --good:#2e7d4f; --warn:#b26a00; --crit:#a63d2f;
+  --font-ui:"Manrope",system-ui,sans-serif; --font-text:"Literata",Georgia,serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#15130f;--paper-2:#1f1b15;--ink:#efe7d8;--ink-2:#b6ab97;--line:#3a3328;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15130f;--paper-2:#1f1b15;--ink:#efe7d8;--ink-2:#b6ab97;--line:#3a3328;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);line-height:1.55}
+.wrap{max-width:62rem;margin:0 auto;padding:32px 20px 80px;display:grid;grid-template-columns:200px 1fr;gap:36px}
+nav{position:sticky;top:20px;align-self:start;font-size:.82rem;display:flex;flex-direction:column;gap:6px}
+nav a{color:var(--ink-2);text-decoration:none}
+nav a:hover{color:var(--accent)}
+h1{font-family:var(--font-text);font-weight:600;font-size:2rem;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--ink-2);margin:0 0 28px}
+h2{font-family:var(--font-text);font-weight:600;font-size:1.35rem;margin:40px 0 10px;text-wrap:balance}
+h3{font-size:1rem;margin:22px 0 6px}
+p,li{max-width:68ch}
+table{border-collapse:collapse;width:100%;font-size:.88rem;margin:10px 0 18px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;background:var(--paper-2)}
+.ok{color:var(--good)} .warn{color:var(--warn)} .crit{color:var(--crit)}
+.callout{border-left:3px solid var(--accent);background:var(--paper-2);padding:12px 16px;border-radius:0 12px 12px 0;margin:14px 0}
+code{font-size:.85em;background:var(--paper-2);padding:1px 5px;border-radius:5px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--paper-2);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:1.3rem;font-family:var(--font-text)}
+.kpi span{font-size:.78rem;color:var(--ink-2)}
+@media (max-width:760px){.wrap{grid-template-columns:1fr}nav{position:static;flex-direction:row;flex-wrap:wrap;gap:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="#decision">Decision</a><a href="#reviews">What reviews taught us</a><a href="#sources">Sources and licences</a><a href="#correct">Correctness workflow</a><a href="#arch">Architecture</a><a href="#langs">Languages</a><a href="#plan">Build plan</a><a href="#risks">Risks</a><a href="#home">Where the code lives</a>
+</nav>
+<main>
+<h1>Scripture feed apps: Torah, Dhammapada, Gītā</h1>
+<p class="sub">Plan as of 21 December 2026. Companion to the working prototype, which runs all three feeds on real, openly licensed text.</p>
+
+<h2 id="decision">Decision</h2>
+<p>Yes, build them, as one codebase shipping three store listings. The vertical "one verse per screen" format is proven (Scroll the Bible, ~20K ratings; BibleScroll, 70K Play reviews), and none of the ~40 apps in the category serves Jewish, Buddhist or Hindu readers with a serious product. The two multi-faith apps that mention Torah or the Dhammapada have under 150 ratings each.</p>
+<div class="kpi">
+  <div><b>3</b><span>apps, one shared engine</span></div>
+  <div><b>0</b><span>direct competitors with scale in these traditions</span></div>
+  <div><b>CC0 / PD</b><span>primary text and commentary for all three, no licence deal needed for v1</span></div>
+  <div><b>Expo</b><span>iOS + Android from day one; the leader is iPhone-only</span></div>
+</div>
+<div class="callout"><strong>Positioning in one line:</strong> the scroll format people already love, with the whole book in order, real translations in your language, and commentary from named teachers, never from a chatbot. Reading is free.</div>
+
+<h2 id="reviews">What the template apps' reviews taught us</h2>
+<p>Pulled from App Store and Google Play reviews of Scroll the Bible (JCBSN), BibleScroll (Screen Detox / BePresent), Bible Scroll (Block Browser) and the Bible Scroll: Daily Verse clone. Every complaint maps to a design rule.</p>
+<div class="scroll"><table>
+<tr><th>What users complain about</th><th>Where</th><th>Our rule</th></tr>
+<tr><td>Hit a paywall early; "I shouldn't have to pay to read the Bible"; hard paywall framed as a donation, then an $80 annual charge</td><td>Scroll the Bible, BibleScroll</td><td>The text, every cleared translation, commentary and context are free forever. Paid tier is for audio, study plans, cross-device sync and offline packs. No trial-to-charge traps; price shown before any tap.</td></tr>
+<tr><td>Paywall loops, prices not showing, charged before trial ended, subscription lost on new phone</td><td>Scroll the Bible, BibleSwipe, Daily Verse clone</td><td>RevenueCat with server-side receipt restore on sign-in; restore button on first screen of settings; QA case for every billing path.</td></tr>
+<tr><td>Words cut off, missing letters, misspelt text in non-default translations</td><td>Daily Verse clone</td><td>Texts are built offline into bundles with a validation pass (verse counts, empty strings, encoding), never fetched live from a third-party API at read time.</td></tr>
+<tr><td>Can't change the translation / no NIV</td><td>Scroll the Bible, BibleScroll</td><td>Translation picker per language, up to two shown at once, each with translator and licence visible. Original text always on the card.</td></tr>
+<tr><td>Random verses out of context</td><td>Category-wide, raised by reviewers of the Discover feeds</td><td>Default is the whole book in canonical order, resuming where you left off. Shuffle is opt-in and the Context sheet always shows the surrounding verses.</td></tr>
+<tr><td>iPhone only</td><td>Scroll the Bible</td><td>iOS and Android at launch from one Expo codebase.</td></tr>
+<tr><td>Can't pause mid-session when the app lock is on; too aggressive</td><td>BibleScroll</td><td>Focus mode is optional and never blocks the device by default.</td></tr>
+<tr><td>Loses your place on rotate; weak user-generated translations</td><td>Sefaria (Torah incumbent)</td><td>Position persisted per tradition on every scroll; only published, attributed translations in the default picker.</td></tr>
+<tr><td>AI explanations users don't trust</td><td>Bible Scroll (Block Browser), several clones</td><td>No generated interpretation anywhere in the product. Commentary comes from named, dated, licensed sources. See Correctness workflow.</td></tr>
+<tr><td>What they praise: "helps me scroll less and read more", the feel of the swipe, streaks</td><td>All</td><td>Keep: full-screen snap feed, one verse per card, daily streak, save, share card with attribution.</td></tr>
+</table></div>
+
+<h2 id="sources">Sources and licences, verified against the files</h2>
+<p>Every line below was read from the source metadata during this planning pass, not from memory. Green means shippable in a commercial app today; amber means usable only non-commercially or needs review; red means a rights-holder agreement is required.</p>
+<h3>Torah</h3>
+<div class="scroll"><table>
+<tr><th>Text</th><th>Language</th><th>Source</th><th>Licence</th><th>Status</th></tr>
+<tr><td>Hebrew with cantillation (Miqra according to the Masorah)</td><td>he</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>JPS 1917</td><td>en</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Metsudah Chumash 2009</td><td>en</td><td>Sefaria-Export</td><td>CC-BY</td><td class="ok">Clear with credit</td></tr>
+<tr><td>Bible du Rabbinat 1899</td><td>fr</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Wohlgemuth 1899 (also Hirsch 1867–78)</td><td>de</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Luzzatto 1872</td><td>it</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Cylkow</td><td>pl</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Yehoyesh Tanakh</td><td>yi</td><td>Sefaria-Export</td><td>CC0</td><td class="ok">Clear</td></tr>
+<tr><td>Targum Onkelos (Yemenite Taj vocalisation)</td><td>arc</td><td>Sefaria-Export</td><td>CC-BY-SA</td><td class="ok">Clear with credit, share-alike on edits</td></tr>
+<tr><td>Rashi: Hebrew (On Your Way), English (Rosenbaum–Silbermann 1929–34), German (Bamberger 1922)</td><td>he, en, de</td><td>Sefaria-Export</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Rashi Chumash, Metsudah 2009</td><td>en</td><td>Sefaria-Export</td><td>CC-BY</td><td class="ok">Clear with credit</td></tr>
+<tr><td>Slivniak 2011</td><td>ru</td><td>Sefaria-Export</td><td>CC-BY-NC</td><td class="warn">Non-commercial only; ask Da Project</td></tr>
+<tr><td>Ribco 2026</td><td>es</td><td>Sefaria-Export</td><td>CC-BY-NC-ND</td><td class="warn">Non-commercial only; ask translator</td></tr>
+<tr><td>Rosen 2023</td><td>ro</td><td>Sefaria-Export</td><td>CC-BY-NC</td><td class="warn">Non-commercial only</td></tr>
+<tr><td>The Contemporary Torah, JPS 2006</td><td>en</td><td>Sefaria-Export</td><td>CC-BY-NC</td><td class="warn">Non-commercial only</td></tr>
+<tr><td>Ladino (Ferrara), Esperanto (Zamenhof), Judeo-Arabic (Saadia), Persian, Turkish, Portuguese, Finnish</td><td>various</td><td>Sefaria-Export</td><td>PD or unknown</td><td class="warn">Check per file before shipping</td></tr>
+</table></div>
+<p>Scope for v1 is the Torah (five books). The prototype carries Bereshit only (1,533 verses) to keep the bundle small; the pipeline builds the other four books by changing one list.</p>
+
+<h3>Buddhism (Pāli canon first)</h3>
+<div class="scroll"><table>
+<tr><th>Text</th><th>Language</th><th>Source</th><th>Licence</th><th>Status</th></tr>
+<tr><td>Dhammapada, Pāli root (Mahāsaṅgīti edition)</td><td>pli</td><td>SuttaCentral bilara-data</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Bhikkhu Sujato translation and translator's notes (224 of 423 verses annotated)</td><td>en</td><td>bilara-data scpub7</td><td>CC0</td><td class="ok">Clear</td></tr>
+<tr><td>Bhikkhu Suddhāso translation</td><td>en</td><td>bilara-data scpub53</td><td>CC0</td><td class="ok">Clear</td></tr>
+<tr><td>Sabbamitta translation</td><td>de</td><td>bilara-data scpub29</td><td>CC0</td><td class="ok">Clear</td></tr>
+<tr><td>Phan Tuấn Anh translation</td><td>vi</td><td>bilara-data scpub43</td><td>CC0</td><td class="ok">Clear</td></tr>
+<tr><td>Estonian, Georgian (partial)</td><td>et, ka</td><td>bilara-data</td><td>CC0</td><td class="ok">Clear, partial coverage</td></tr>
+<tr><td>Sujato's four Nikāyas, Sutta Nipāta, Udāna, Itivuttaka, Thera/Therīgāthā</td><td>en (+ de, and others per text)</td><td>bilara-data</td><td>CC0</td><td class="ok">Clear; segment ids make them feed-ready</td></tr>
+<tr><td>Ṭhānissaro translations</td><td>en</td><td>dhammatalks.org</td><td>CC BY-NC</td><td class="warn">Non-commercial only</td></tr>
+<tr><td>Dhammapada commentary (Buddhaghosa) in English</td><td>en</td><td>Burlingame 1921 (Harvard Oriental Series)</td><td>Public Domain</td><td class="ok">Clear; needs digitising and segmenting</td></tr>
+<tr><td>Mahāyāna sūtras (Heart, Diamond, Lotus)</td><td>various</td><td>84000.co (CC BY-NC-ND), older PD translations</td><td>mixed</td><td class="warn">Phase 2; ask 84000 for app terms</td></tr>
+</table></div>
+<p>Gap to close: no CC0 Dhammapada in French, Spanish, Hindi, Thai, Sinhala, Burmese or Chinese. Pāli is script-neutral, so the app can render the root text in Thai, Sinhala, Burmese and Devanagari scripts by deterministic transliteration, which is a real differentiator in those markets even before translations exist. Commission or adopt CC0 translations through SuttaCentral's Bilara workflow.</p>
+
+<h3>Hinduism (Bhagavad Gītā first)</h3>
+<div class="scroll"><table>
+<tr><th>Text</th><th>Language</th><th>Source</th><th>Licence</th><th>Status</th></tr>
+<tr><td>Sanskrit root, 700 ślokas (dataset has 701 rows; 13.1 variant to dedupe)</td><td>sa</td><td>gita/gita</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>Classical Sanskrit commentaries: Śaṅkara, Rāmānuja, Madhva, Śrīdhara, Abhinavagupta, Madhusūdana and 7 more</td><td>sa</td><td>gita/gita</td><td>Public Domain</td><td class="ok">Clear</td></tr>
+<tr><td>IAST transliteration and word-by-word gloss</td><td>sa-Latn, en</td><td>gita/gita</td><td>Unlicense claimed; gloss style matches a copyrighted site</td><td class="warn">Regenerate transliteration ourselves; re-source the gloss</td></tr>
+<tr><td>Edwin Arnold 1885, Annie Besant 1895, Swarupananda 1909, Telang 1882</td><td>en</td><td>Wikisource / archive.org</td><td>Public Domain</td><td class="ok">Clear; need digitising</td></tr>
+<tr><td>Purohit Swami 1935</td><td>en</td><td>gita/gita</td><td>PD in India; US copyright to 2031</td><td class="warn">Ship outside US only, or wait</td></tr>
+<tr><td>Swami Sivananda, Swami Gambirananda, Swami Adidevananda</td><td>en</td><td>gita/gita</td><td>© Divine Life Society / Advaita Ashrama / RK Math</td><td class="crit">Agreement required</td></tr>
+<tr><td>Swami Ramsukhdas (Gita Press), Swami Tejomayananda (Chinmaya)</td><td>hi</td><td>gita/gita</td><td>© publishers</td><td class="crit">Agreement required</td></tr>
+<tr><td>Tamil, Telugu, Bengali, Gujarati, Marathi, Kannada, Malayalam</td><td>various</td><td>none open found</td><td>—</td><td class="crit">Commission or license; GitaVerse reports no verified open translations</td></tr>
+</table></div>
+<div class="callout">The Gītā is the hardest of the three on rights. The Sanskrit text plus classical commentary is a complete, authoritative, zero-licence v1 for Sanskrit-literate readers, but the mass-market Hindi and regional-language experience needs one of three deals (Gita Press, Chinmaya Mission, Ramakrishna Math) or a commissioned CC-BY translation. Start those conversations in week 1.</div>
+
+<h2 id="correct">Correctness workflow: how we keep interpretations right</h2>
+<ol>
+<li><strong>No generated interpretation.</strong> The product never shows model-written explanation as content. Every explanation is a published text with author, edition, year and licence on screen. This is the single biggest trust difference from the clones.</li>
+<li><strong>Provenance travels with every string.</strong> Bundles carry <code>source</code>, <code>translator</code>, <code>license</code> and <code>clearance</code> per version; the UI renders a badge from it and hides anything not cleared for the current release channel.</li>
+<li><strong>Build-time validation.</strong> Verse counts match the canonical structure (Genesis 1,533; Dhammapada 423; Gītā 700); no empty or truncated strings; Hebrew normalised to NFC; cantillation stripping verified to keep vowel points; RTL and script tags set.</li>
+<li><strong>Tradition advisors.</strong> One named reviewer per app (a rabbi or Tanakh scholar; a bhikkhu or Pāli scholar; a Sanskrit pandit or Gītā scholar) signs off the version list, the default translation per language, and any UI copy that touches doctrine (names of God, honorifics, chapter titles). Their sign-off is recorded per release.</li>
+<li><strong>In-app reporting.</strong> Report sheet with reason codes (inaccurate, typo, attribution, other). Reports go to a review queue with verse id and version id; a human answers in-app; nothing is auto-applied. Report counts per version are a release metric.</li>
+<li><strong>Sensitive handling.</strong> Torah: option to render the Tetragrammaton as ה׳ in Hebrew and "the LORD" / "Hashem" in translations, chosen by the user. Dhammapada: Sujato's notes only, no paraphrase. Gītā: commentary is labelled by school (Advaita, Viśiṣṭādvaita, Dvaita) so readers know whose reading they are getting.</li>
+<li><strong>Translation of the UI</strong> goes through native-speaker review, separate from scripture translation. Prototype ships UI strings in English, Hebrew, German, French, Spanish, Hindi and Vietnamese.</li>
+</ol>
+
+<h2 id="arch">Architecture</h2>
+<div class="scroll"><table>
+<tr><th>Layer</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Mobile apps</td><td>Expo (React Native) monorepo, one <code>engine</code> package and three thin app targets with their own bundle ids, icons and store copy</td><td>iOS and Android from one codebase; the leader is iPhone-only. FlashList with paging gives the snap feel. Tauri mobile is not mature enough for store-grade vertical paging and the OpenHuman team's Tauri expertise is desktop-shaped.</td></tr>
+<tr><td>Content pipeline</td><td>Python scripts (already written) that pull from Sefaria-Export, SuttaCentral bilara-data and gita/gita, validate, and emit versioned JSON bundles, then SQLite packs for devices</td><td>Offline-first; no live third-party API at read time, which is what produced the garbled-text reviews.</td></tr>
+<tr><td>Backend</td><td>Supabase: auth, saved verses sync, report queue, reviewer dashboard, bundle manifest</td><td>Small surface, the team already has it connected. Everything works logged-out; sign-in only adds sync.</td></tr>
+<tr><td>Billing</td><td>RevenueCat</td><td>Cross-platform entitlements and restore; removes the billing bugs the reviews complain about.</td></tr>
+<tr><td>Audio (paid tier)</td><td>Licensed recitations: Pāli chanting is commonly CC; Torah leyning and Gītā recitation need per-reciter agreements</td><td>Phase 2.</td></tr>
+<tr><td>Analytics</td><td>Amplitude (already connected): read depth per session, verses per day, D1/D7, report rate per version</td><td>The product metric is verses read, not time in app.</td></tr>
+</table></div>
+<p>Shared engine modules: <code>feed</code> (snap list, position persistence, order modes), <code>text</code> (script and direction, cantillation and nikud toggles, Pāli transliteration), <code>sources</code> (bundle loader, licence gating by channel), <code>commentary</code>, <code>reports</code>, <code>i18n</code>. Each tradition is a config file plus a bundle, not a fork.</p>
+
+<h2 id="langs">Languages at launch</h2>
+<div class="scroll"><table>
+<tr><th>App</th><th>Original</th><th>Translations shippable now</th><th>Needs a deal or commission</th><th>UI languages</th></tr>
+<tr><td>Torah</td><td>Hebrew (with or without cantillation), Aramaic Onkelos</td><td>English (2), French, German, Italian, Polish, Yiddish</td><td>Russian, Spanish, Romanian (currently NC), Portuguese, Ladino verification</td><td>en, he, fr, de, es, ru, pt, yi</td></tr>
+<tr><td>Dhammapada</td><td>Pāli, rendered in Roman, Devanagari, Sinhala, Thai, Burmese scripts</td><td>English (2), German, Vietnamese</td><td>French, Spanish, Hindi, Thai, Sinhala, Burmese, Chinese translations (CC0 via Bilara)</td><td>en, de, vi, th, si, my, zh, fr, es</td></tr>
+<tr><td>Gītā</td><td>Sanskrit (Devanagari and IAST)</td><td>Public-domain English (Arnold, Besant, Swarupananda) once digitised; classical Sanskrit commentary</td><td>Hindi, Tamil, Telugu, Bengali, Gujarati, Marathi, Kannada, Malayalam; modern English</td><td>en, hi, ta, te, bn, gu, mr, kn, ml</td></tr>
+</table></div>
+
+<h2 id="plan">Build plan</h2>
+<div class="scroll"><table>
+<tr><th>Week</th><th>Deliverable</th><th>Done when</th></tr>
+<tr><td>1</td><td>New repo, Expo monorepo scaffold, port the prototype engine to React Native, bundles from the existing pipeline, CI with lint, typecheck, unit tests and bundle validation</td><td>Three apps run on simulator with real text; validation gate passes</td></tr>
+<tr><td>1</td><td>Rights outreach: Gita Press, Chinmaya Mission, Advaita Ashrama, Da Project (ru), Ribco (es), 84000</td><td>Emails sent; tracked in Linear</td></tr>
+<tr><td>2</td><td>Supabase: auth, saved sync, reports table, reviewer dashboard. RevenueCat wired, no paywall on reading.</td><td>Report submitted on device shows in dashboard</td></tr>
+<tr><td>3</td><td>Pāli transliteration module (Roman to Devanagari, Sinhala, Thai, Burmese); Hebrew name-of-God rendering option; Gītā schools labelling</td><td>Advisor sign-off per tradition</td></tr>
+<tr><td>3</td><td>Digitise PD English Gītā (Arnold, Besant) and Burlingame Dhammapada commentary; full Torah (5 books) bundles</td><td>Bundles validate; spot-checked by advisors</td></tr>
+<tr><td>4</td><td>Store assets in 7 to 9 UI languages per app, TestFlight and Play internal testing, E2E with Detox on the feed and billing-restore paths</td><td>Closed beta with 20 readers per tradition</td></tr>
+<tr><td>5–6</td><td>Fix beta findings, submit to stores</td><td>Live on both stores</td></tr>
+</table></div>
+
+<h2 id="risks">Risks and how we handle them</h2>
+<ul>
+<li><strong>Rights for Hindi and regional Gītā translations.</strong> Highest risk. Mitigation: ship Sanskrit plus PD English first; label modern translations "coming with permission"; budget for a commissioned CC-BY Hindi translation if deals stall.</li>
+<li><strong>Doctrinal sensitivity.</strong> Chapter titles, honorifics, names of God. Mitigation: advisor sign-off, user-selectable rendering, reason-coded reporting.</li>
+<li><strong>Trademark collisions.</strong> "Scroll the X" names are already crowded. Mitigation: pick distinct names per app; check USPTO and EUIPO before store listing.</li>
+<li><strong>Incumbents.</strong> YouVersion launched Bible Loop; Sefaria could add a feed. Mitigation: we are not competing on the Bible; our moat is depth per tradition and multi-language coverage.</li>
+<li><strong>Store review of religious content.</strong> Both stores allow it; keep the reporting path and avoid user-generated commentary in v1.</li>
+<li><strong>Bundle size.</strong> Full Torah with 8 versions and Rashi is roughly 25 MB uncompressed. Mitigation: SQLite packs per language downloaded on first run; Hebrew plus one translation in the base install.</li>
+</ul>
+
+<h2 id="home">Where the code lives and what tooling applies</h2>
+<p>This work should not go into the OpenHuman repository. OpenHuman is a Tauri desktop assistant with its own release flow, and its <code>ship-and-babysit</code> skill opens pull requests against the OpenHuman upstream, which is the wrong target. Recommended: a new repository for the scripture apps, with the pipeline scripts and this prototype as the first commit.</p>
+<p>From the current toolset, these carry over: the <code>code-review</code> and <code>simplify</code> skills for pre-push checks; the <code>mobile-agent</code>, <code>test-agent</code> and <code>deploy-agent</code> subagents for Expo builds, Detox tests and store submission; Supabase, RevenueCat, Amplitude and Linear connectors. OpenHuman's i18n parity gate is a good pattern to copy for UI strings across the UI languages.</p>
+<p>Sources read for this plan: Sefaria-Export (books index, per-version licence fields), SuttaCentral bilara-data (<code>_publication.json</code>), gita/gita (authors, translations, commentaries), App Store and Google Play reviews and third-party trackers for the template apps.</p>
+</main>
+</div>
+</body>
+</html>

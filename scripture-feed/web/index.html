@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scripture feed prototype</title>
+<meta name="claude:search" content="A working prototype of three vertical-scroll scripture apps in one page: Torah (Bereshit with Rashi), Dhammapada (Pāli with CC0 translations and translator notes) and Bhagavad Gītā (Sanskrit with classical commentaries). One verse per full-screen card on an atmospheric night or paper background, swipe or arrow through the whole book in order, pick translation languages, open attributed commentary, see surrounding context, save verses and report translation issues. Looks like a TikTok-style feed for sacred texts, similar to Scroll the Bible, built from openly licensed sources.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Fraunces:opsz,wght@9..144,300;9..144,500&family=Noto+Serif+Hebrew:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a painted sky behind a single full-height snap feed; the verse is the only bright thing on screen;
+     chrome is frosted glass that stays out of the way. Two modes: Night (default) and Paper. */
+  --bg1:#0f1731; --bg2:#22346e; --bg3:#0a0d1c;
+  --fg:#f3ecdb; --fg-2:rgba(243,236,219,.78); --fg-3:rgba(243,236,219,.5);
+  --accent:#d9b65c; --accent-ink:#1b1403;
+  --glass:rgba(255,255,255,.08); --glass-2:rgba(255,255,255,.14); --line:rgba(255,255,255,.14);
+  --sheet:#141a30; --sheet-2:#1c2440; --sheet-fg:#f1ebdc; --sheet-fg-2:rgba(241,235,220,.65);
+  --good:#7fd29a; --warn:#f2c46b; --crit:#f08a7a;
+  --shadow:0 24px 60px rgba(0,0,0,.55);
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-text:"Literata",Georgia,"Times New Roman",serif;
+  --font-display:"Fraunces","Literata",Georgia,serif;
+  --font-he:"Noto Serif Hebrew","SBL Hebrew","Times New Roman",serif;
+  --font-dv:"Noto Serif Devanagari","Mangal","Kohinoor Devanagari",serif;
+  --size:1rem;
+  color-scheme:dark;
+}
+/* Night palettes per tradition */
+:root[data-tradition="torah"]{--bg1:#0f1731;--bg2:#24398a;--bg3:#070a17;--accent:#d9b65c;--sheet:#131a33;--sheet-2:#1b2447}
+:root[data-tradition="dhamma"]{--bg1:#2b1407;--bg2:#8a4a14;--bg3:#140902;--accent:#f0b453;--sheet:#241408;--sheet-2:#331d0c}
+:root[data-tradition="gita"]{--bg1:#2a0a1e;--bg2:#7a2350;--bg3:#14040d;--accent:#f0c27d;--sheet:#22091a;--sheet-2:#311127}
+/* Paper mode */
+:root[data-mode="paper"]{--fg:#1d1b17;--fg-2:rgba(29,27,23,.72);--fg-3:rgba(29,27,23,.5);--glass:rgba(0,0,0,.05);--glass-2:rgba(0,0,0,.09);--line:rgba(0,0,0,.12);
+  --sheet:#fbf7ef;--sheet-2:#f1ebdf;--sheet-fg:#1d1b17;--sheet-fg-2:rgba(29,27,23,.7);--good:#1f6b3e;--warn:#9a5a00;--crit:#a63d2f;--shadow:0 24px 60px rgba(40,30,10,.25);color-scheme:light}
+:root[data-mode="paper"][data-tradition="torah"]{--bg1:#f4f0e7;--bg2:#e3e6f2;--bg3:#efe9dc;--accent:#2f4fa2;--accent-ink:#fff}
+:root[data-mode="paper"][data-tradition="dhamma"]{--bg1:#f7efe2;--bg2:#f3dcc0;--bg3:#f1e7d6;--accent:#b8651f;--accent-ink:#fff}
+:root[data-mode="paper"][data-tradition="gita"]{--bg1:#f8eef1;--bg2:#f1d6df;--bg3:#f3e6ea;--accent:#8f2a52;--accent-ink:#fff}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg3);color:var(--fg);font-family:var(--font-ui);font-size:var(--size);overflow:hidden;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);transition:color .4s}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#device{position:relative;height:100%;width:100%;overflow:hidden;container-type:size;background:var(--bg3)}
+#bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
+.roomhint{display:none}
+.app{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto 1fr}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
+.tabs{display:flex;gap:2px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:3px;border-radius:999px;border:1px solid var(--line)}
+.tabs button{padding:6px 12px;min-height:32px;border-radius:999px;font-weight:600;font-size:.8rem;color:var(--fg-2);display:flex;flex-direction:column;align-items:center;line-height:1.05;gap:1px}
+.tabs button span{font-size:.62rem;font-weight:500;opacity:.75;font-family:var(--font-text)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.tabs button[aria-selected="true"] span{opacity:.85}
+.top .grow{flex:1;min-width:0;text-align:center;font-size:.74rem;color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+.icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--fg)}
+.icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* feed */
+.stage{position:relative;min-height:0}
+.feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative}
+.feed::-webkit-scrollbar{display:none}
+.card{min-height:100%;scroll-snap-align:start;overflow:hidden;scroll-snap-stop:always;display:grid;grid-template-rows:auto 1fr auto;padding:14px 76px 18px 22px;position:relative;isolation:isolate}
+.card .orn{position:absolute;top:4%;left:-3%;display:block;pointer-events:none;z-index:-1;font-family:var(--font-display);font-weight:300;font-size:min(46cqh,52cqw);line-height:1;color:var(--fg);opacity:.035;}
+:root[data-mode="paper"] .card .orn{opacity:.025letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.card .orn.he{font-family:var(--font-he);font-weight:400}
+.card .orn.dv{font-family:var(--font-dv);font-weight:400}
+.card .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.74rem;color:var(--fg-2)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:4px 0;font-weight:600;color:var(--fg-2);letter-spacing:.02em;font-size:.76rem}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.card .body{display:flex;flex-direction:column;justify-content:center;gap:22px;min-height:0;overflow:visible;max-width:33rem;width:100%;margin:0 auto;padding:10px 0;
+  opacity:.55;transform:translateY(10px);transition:opacity .45s ease,transform .45s ease}
+.card.active .body{opacity:1;transform:none}
+.primary{font-family:var(--font-text);font-size:calc(var(--size) * 1.5);line-height:1.45;font-weight:500;text-wrap:balance;letter-spacing:-.005em;text-shadow:0 1px 0 rgba(0,0,0,.08)}
+.primary.he{font-family:var(--font-he);font-size:calc(var(--size) * 1.85);line-height:1.7;font-weight:500}
+.primary.dv{font-family:var(--font-dv);font-size:calc(var(--size) * 1.5);line-height:1.8}
+.primary .lines p+p{margin-top:.1em}
+.trans{font-family:var(--font-text);font-size:calc(var(--size) * 1.06);line-height:1.6;color:var(--fg-2);padding-left:14px;border-left:2px solid var(--accent)}
+.trans.translit{border:0;padding:0;font-size:calc(var(--size) * .98);color:var(--fg-2);font-style:italic}
+.trans[dir="rtl"]{padding-left:0;padding-right:14px;border-left:0;border-right:2px solid var(--accent)}
+.trans.he,.trans.yi,.trans.arc{font-family:var(--font-he);font-size:calc(var(--size) * 1.22)}
+.trans.hi,.trans.sa,.trans.dv{font-family:var(--font-dv)}
+.trans small{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-family:var(--font-ui);font-size:.72rem;color:var(--fg-2);margin-top:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+[dir="rtl"]{text-align:right}
+.lines p{margin:0}
+.card .foot{font-size:.72rem;color:var(--fg-3);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.progress{height:2px;background:var(--line);border-radius:2px;flex:1;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0}
+
+/* rail */
+.rail{position:absolute;right:12px;bottom:max(22px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;z-index:2}
+.rail button{width:46px;height:46px;border-radius:50%;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center;position:relative;color:var(--fg);transition:transform .15s ease,background .2s}
+.rail button:active{transform:scale(.92)}
+.rail button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.rail button.avail{border-color:var(--accent);color:var(--accent)}
+.rail button.on svg{fill:currentColor}
+.rail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail .lbl{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.68rem;font-weight:700;color:var(--fg-2);margin-top:1px;white-space:nowrap;letter-spacing:.03em}
+.rail .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--crit);color:#1b0a06;font-size:.65rem;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+
+/* sheets */
+.scrim{position:absolute;inset:0;background:rgba(5,4,8,.5);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);display:none;z-index:9}
+.scrim.open{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:40rem;max-height:86%;background:var(--sheet);color:var(--sheet-fg);border-radius:22px 22px 0 0;box-shadow:var(--shadow);display:none;flex-direction:column;z-index:10;padding-bottom:env(safe-area-inset-bottom);border:1px solid var(--line);border-bottom:0}
+.sheet.open{display:flex;animation:up .28s ease}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+.sheet header{display:flex;align-items:center;gap:10px;padding:12px 18px 8px}
+.sheet header h2{margin:0;font-size:1.35rem;flex:1;font-family:var(--font-display);font-weight:500;letter-spacing:-.01em}
+.sheet .icon{background:var(--glass-2)}
+.sheet .content{overflow:auto;padding:4px 18px 24px;display:flex;flex-direction:column;gap:14px}
+.handle{width:40px;height:4px;border-radius:2px;background:var(--line);margin:8px auto 0}
+.cm{border-left:3px solid var(--accent);padding:12px 14px;background:var(--sheet-2);border-radius:0 14px 14px 0}
+.cm[dir="rtl"]{border-left:0;border-right:3px solid var(--accent);border-radius:14px 0 0 14px}
+.cm .who{font-size:.76rem;font-weight:700;color:var(--sheet-fg-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap;letter-spacing:.02em}
+.cm .txt{font-family:var(--font-text);line-height:1.62;margin-top:8px}
+.cm .txt p{margin:0}.cm .txt p+p{margin-top:.6em}
+.cm.he .txt,.cm.yi .txt{font-family:var(--font-he);font-size:1.08em}
+.cm.sa .txt,.cm.hi .txt{font-family:var(--font-dv)}
+.lic{display:inline-flex;align-items:center;gap:5px;font-size:.68rem;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--glass-2);color:var(--sheet-fg-2);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.card .lic,.card .lic.clear,.card .lic.review,.card .lic.noncommercial,.card .lic.required{color:var(--fg-2);background:var(--glass)}
+.lic.clear{color:var(--good)} .lic.noncommercial,.lic.review{color:var(--warn)} .lic.required{color:var(--crit)}
+.ctx{display:flex;flex-direction:column;gap:8px}
+.ctx .v{padding:11px 13px;border-radius:12px;background:var(--sheet-2);font-family:var(--font-text);line-height:1.55}
+.ctx .v.cur{outline:2px solid var(--accent)}
+.ctx .v b{font-family:var(--font-ui);font-size:.7rem;color:var(--sheet-fg-2);display:block;margin-bottom:4px;letter-spacing:.04em;text-transform:uppercase}
+.row{display:grid;grid-template-columns:1fr minmax(150px,172px);gap:10px;align-items:center}
+.row select,.row input[type=range],.row .seg{width:100%;min-width:0;justify-self:end}
+.row label,.lbl-h{font-weight:600;font-size:.88rem}
+.lbl-h{display:block;margin:4px 0 6px;color:var(--sheet-fg-2);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+select,input[type="text"],textarea{font:inherit;color:var(--sheet-fg);background:var(--sheet-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:100%}
+input[type="range"]{accent-color:var(--accent);width:160px}
+textarea{width:100%;min-height:80px;resize:vertical}
+.btn{padding:10px 16px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.ghost{background:var(--glass-2);color:var(--sheet-fg)}
+.seg{display:inline-flex;background:var(--sheet-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{padding:6px 12px;border-radius:999px;font-size:.82rem;font-weight:600;color:var(--sheet-fg-2)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.opts{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:560px){.opts{grid-template-columns:1fr 1fr}}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:10px 12px;border-radius:12px;background:var(--sheet-2);border:1px solid var(--line);align-items:start}
+.opt input{accent-color:var(--accent);width:18px;height:18px;margin-top:2px}
+.opt .l{min-width:0;font-size:.92rem;font-weight:600;line-height:1.3}
+.opt .l small{display:block;color:var(--sheet-fg-2);font-size:.74rem;font-weight:500;margin-top:2px}
+.opt .l .lic{margin-top:6px}
+.help{font-size:.8rem;color:var(--sheet-fg-2);line-height:1.5}
+.help a{color:var(--accent)}
+.saved-item{padding:10px 12px;border-radius:12px;background:var(--sheet-2);display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.saved-item .t{flex:1;min-width:12rem;font-family:var(--font-text);line-height:1.5}
+.saved-item b{font-family:var(--font-ui);font-size:.7rem;color:var(--sheet-fg-2);display:block;letter-spacing:.04em;text-transform:uppercase}
+.toast{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:999px;font-size:.84rem;font-weight:700;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none;box-shadow:var(--shadow)}
+.toast.show{opacity:1}
+.loading{height:100%;display:grid;place-items:center;padding:0 76px 0 22px}
+.skel{width:100%;max-width:33rem;display:flex;flex-direction:column;gap:14px}
+.skel i{display:block;height:1.4em;border-radius:8px;background:var(--glass-2);animation:shimmer 1.4s ease-in-out infinite}
+.skel i.sm{height:.8em;margin-top:8px}
+@keyframes shimmer{0%,100%{opacity:.5}50%{opacity:1}}
+.empty{color:var(--sheet-fg-2);font-size:.9rem}
+.kbd{font-size:.68rem;color:var(--fg-3)}
+:root[data-mode="paper"] .primary{text-shadow:none}
+@media (max-width:480px){.card{padding:12px 66px 16px 16px}.tabs button{padding:5px 9px}.tabs button span{display:none}.top .grow{display:none}.kbd{display:none}.primary{font-size:calc(var(--size) * 1.38)}.primary.he{font-size:calc(var(--size) * 1.7)}}
+
+/* Wide windows (desktop, the claude.ai artifact pane): show the app inside a phone so it reads at the size it ships at. */
+@media (min-width:600px) and (min-height:540px){
+  body{display:grid;place-items:center;padding:0;background:#0b0b0e radial-gradient(80% 60% at 50% 30%,#1a1a22 0%,#0b0b0e 70%)}
+  :root[data-mode="paper"] body{background:#e6e1d7 radial-gradient(80% 60% at 50% 30%,#f3efe7 0%,#e6e1d7 70%)}
+  #device{width:390px;height:min(844px,calc(100% - 56px));border-radius:48px;border:9px solid #151518;box-shadow:0 50px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.05)}
+  :root[data-mode="paper"] #device{border-color:#2a2a2e;box-shadow:0 50px 120px rgba(40,30,10,.35),0 0 0 1px rgba(0,0,0,.15)}
+  #device::before{content:"";position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:32px;border-radius:20px;background:#000;z-index:6}
+  #device::after{content:"";position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:128px;height:5px;border-radius:3px;background:var(--fg);opacity:.55;z-index:6}
+  .top{padding-top:50px}
+  .card{padding:12px 66px 30px 16px}
+  .rail{bottom:34px}
+  .sheet{padding-bottom:18px}
+  .tabs button{padding:5px 9px}.tabs button span{display:none}.top .grow{display:none}
+  .card .kbd{display:none}
+  .roomhint{display:block;position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:.72rem;color:rgba(255,255,255,.4);letter-spacing:.04em;margin:0}
+  :root[data-mode="paper"] .roomhint{color:rgba(0,0,0,.4)}
+}
+@media (max-height:620px){.primary{font-size:calc(var(--size) * 1.22)}.primary.he{font-size:calc(var(--size) * 1.45)}.card .body{gap:14px}}
+@media (prefers-reduced-motion: reduce){.feed{scroll-behavior:auto}.toast,.card .body,.rail button{transition:none}.card .body{opacity:1;transform:none}.sheet.open,.pop{animation:none}}
+</style>
+</head>
+<body>
+<div id="device">
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="app">
+  <div class="top">
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-t="torah">Torah<span>תּוֹרָה</span></button>
+      <button role="tab" data-t="dhamma">Dhamma<span>Dhammapada</span></button>
+      <button role="tab" data-t="gita">Gītā<span>गीता</span></button>
+    </div>
+    <div class="grow" id="topinfo"></div>
+    <button class="icon" id="btn-saved" aria-label="Saved"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <button class="icon" id="btn-settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="stage">
+    <div class="feed" id="feed" tabindex="0" aria-label="Verse feed"><div class="loading" id="loading"><div class="skel"><i style="width:70%"></i><i style="width:88%"></i><i style="width:52%"></i><i class="sm" style="width:40%"></i></div></div></div>
+    <div class="rail" id="rail">
+      <button id="r-report" aria-label="Report"><svg viewBox="0 0 24 24"><path d="M5 21V4h11l-1 4 1 4H5"/></svg><span class="lbl" data-i="report">Report</span></button>
+      <button id="r-share" aria-label="Copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg><span class="lbl" data-i="copy">Copy</span></button>
+      <button id="r-context" aria-label="Context"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M10 9l-3 3 3 3"/></svg><span class="lbl" data-i="context">Context</span></button>
+      <button id="r-explain" aria-label="Explain"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="lbl" data-i="explain">Explain</span></button>
+      <button id="r-save" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="lbl" data-i="save">Save</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="handle"></div>
+  <header><h2 id="sheet-title"></h2><button class="icon" id="sheet-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="content" id="sheet-body"></div>
+</div>
+<div class="toast" id="toast"></div>
+</div>
+<p class="roomhint" id="roomhint" aria-hidden="true"></p>
+
+<script>
+/* ---------- i18n for the UI (text languages are separate, chosen per tradition) ---------- */
+const UI = {
+  en:{save:'Save',saved:'Saved',explain:'Explain',context:'Context',copy:'Copy',copied:'Copied with attribution',report:'Report',settings:'Settings',uiLang:'App language',textSize:'Text size',original:'Original text',translations:'Translations (up to 2)',order:'Reading order',seq:'In order',shuffle:'Shuffle',taamim:'Show cantillation marks',free:'Reading is free. No paywall on scripture. In order resumes where you left off; shuffle keeps the Context sheet.',noCm:'No published commentary is attached to this verse yet.',cmTitle:'Commentary and notes',ctxTitle:'Where this verse sits',savedTitle:'Saved verses',none:'Nothing saved yet.',reportTitle:'Report a problem with this verse',reason:'What is wrong?',rsn1:'Translation is inaccurate',rsn2:'Typo or missing text',rsn3:'Wrong attribution or licence',rsn4:'Other',details:'Details (optional)',send:'Send to review queue',sent:'Thank you. Queued for a reviewer.',streak:'day streak',of:'of',license:'Licence',pending:'licence pending',today:'Today',kbd:'↑ ↓ move · S save · E explain · N night/paper',unsave:'Remove',goto:'Go to',mode:'Look',night:'Night',paper:'Paper'},
+  he:{save:'שמור',saved:'נשמר',explain:'פירוש',context:'הקשר',copy:'העתק',copied:'הועתק עם ייחוס',report:'דווח',settings:'הגדרות',uiLang:'שפת האפליקציה',textSize:'גודל טקסט',original:'טקסט מקור',translations:'תרגומים (עד 2)',order:'סדר קריאה',seq:'לפי הסדר (המשך מהמקום שעצרת)',shuffle:'אקראי (ההקשר עדיין זמין)',taamim:'הצג טעמי המקרא',free:'הקריאה חינם. אין חומת תשלום על כתבי הקודש.',noCm:'עדיין לא צורף פירוש לפסוק זה.',cmTitle:'פירושים והערות',ctxTitle:'מיקום הפסוק',savedTitle:'פסוקים שמורים',none:'עדיין לא נשמר דבר.',reportTitle:'דווח על בעיה בפסוק',reason:'מה לא בסדר?',rsn1:'התרגום אינו מדויק',rsn2:'שגיאת כתיב או טקסט חסר',rsn3:'ייחוס או רישיון שגויים',rsn4:'אחר',details:'פרטים (לא חובה)',send:'שלח לבדיקה',sent:'תודה. נשלח לבודק.',streak:'ימים ברצף',of:'מתוך',license:'רישיון',pending:'רישיון בהמתנה',today:'היום',kbd:'↑ ↓ לתנועה · S שמור · E פירוש · N לילה/נייר',unsave:'הסר',goto:'עבור אל',mode:'מראה',night:'לילה',paper:'נייר'},
+  de:{save:'Merken',saved:'Gemerkt',explain:'Erklären',context:'Kontext',copy:'Kopieren',copied:'Mit Quellenangabe kopiert',report:'Melden',settings:'Einstellungen',uiLang:'App-Sprache',textSize:'Textgröße',original:'Originaltext',translations:'Übersetzungen (bis zu 2)',order:'Lesereihenfolge',seq:'Der Reihe nach (weiterlesen)',shuffle:'Zufällig (Kontext bleibt verfügbar)',taamim:'Kantillationszeichen anzeigen',free:'Lesen ist kostenlos. Keine Bezahlschranke vor der Schrift.',noCm:'Zu diesem Vers ist noch kein veröffentlichter Kommentar hinterlegt.',cmTitle:'Kommentar und Anmerkungen',ctxTitle:'Umgebung des Verses',savedTitle:'Gemerkte Verse',none:'Noch nichts gemerkt.',reportTitle:'Problem mit diesem Vers melden',reason:'Was stimmt nicht?',rsn1:'Übersetzung ist ungenau',rsn2:'Tippfehler oder fehlender Text',rsn3:'Falsche Zuschreibung oder Lizenz',rsn4:'Anderes',details:'Details (optional)',send:'An Prüfer senden',sent:'Danke. In die Prüfliste aufgenommen.',streak:'Tage in Folge',of:'von',license:'Lizenz',pending:'Lizenz ausstehend',today:'Heute',kbd:'↑ ↓ bewegen · S merken · E erklären · N Nacht/Papier',unsave:'Entfernen',goto:'Gehe zu',mode:'Darstellung',night:'Nacht',paper:'Papier'},
+  fr:{save:'Garder',saved:'Gardé',explain:'Expliquer',context:'Contexte',copy:'Copier',copied:'Copié avec attribution',report:'Signaler',settings:'Réglages',uiLang:'Langue de l’app',textSize:'Taille du texte',original:'Texte original',translations:'Traductions (jusqu’à 2)',order:'Ordre de lecture',seq:'Dans l’ordre (reprendre où vous étiez)',shuffle:'Aléatoire (contexte toujours disponible)',taamim:'Afficher les signes de cantillation',free:'La lecture est gratuite. Aucun paywall sur l’Écriture.',noCm:'Aucun commentaire publié n’est encore rattaché à ce verset.',cmTitle:'Commentaires et notes',ctxTitle:'Place du verset',savedTitle:'Versets gardés',none:'Rien de gardé pour l’instant.',reportTitle:'Signaler un problème sur ce verset',reason:'Qu’est-ce qui ne va pas ?',rsn1:'Traduction inexacte',rsn2:'Coquille ou texte manquant',rsn3:'Attribution ou licence erronée',rsn4:'Autre',details:'Détails (facultatif)',send:'Envoyer à la relecture',sent:'Merci. Transmis à un relecteur.',streak:'jours d’affilée',of:'sur',license:'Licence',pending:'licence en attente',today:'Aujourd’hui',kbd:'↑ ↓ déplacer · S garder · E expliquer · N nuit/papier',unsave:'Retirer',goto:'Aller à',mode:'Aspect',night:'Nuit',paper:'Papier'},
+  es:{save:'Guardar',saved:'Guardado',explain:'Explicar',context:'Contexto',copy:'Copiar',copied:'Copiado con atribución',report:'Reportar',settings:'Ajustes',uiLang:'Idioma de la app',textSize:'Tamaño del texto',original:'Texto original',translations:'Traducciones (hasta 2)',order:'Orden de lectura',seq:'En orden (continuar donde lo dejaste)',shuffle:'Aleatorio (el contexto sigue disponible)',taamim:'Mostrar signos de cantilación',free:'Leer es gratis. Sin muro de pago sobre la Escritura.',noCm:'Aún no hay comentario publicado para este versículo.',cmTitle:'Comentario y notas',ctxTitle:'Dónde está este versículo',savedTitle:'Versículos guardados',none:'Nada guardado todavía.',reportTitle:'Reportar un problema con este versículo',reason:'¿Qué está mal?',rsn1:'La traducción es inexacta',rsn2:'Error tipográfico o texto faltante',rsn3:'Atribución o licencia incorrecta',rsn4:'Otro',details:'Detalles (opcional)',send:'Enviar a revisión',sent:'Gracias. En cola para un revisor.',streak:'días seguidos',of:'de',license:'Licencia',pending:'licencia pendiente',today:'Hoy',kbd:'↑ ↓ mover · S guardar · E explicar · N noche/papel',unsave:'Quitar',goto:'Ir a',mode:'Aspecto',night:'Noche',paper:'Papel'},
+  hi:{save:'सहेजें',saved:'सहेजा गया',explain:'व्याख्या',context:'संदर्भ',copy:'कॉपी',copied:'श्रेय सहित कॉपी हुआ',report:'रिपोर्ट',settings:'सेटिंग्स',uiLang:'ऐप की भाषा',textSize:'अक्षर आकार',original:'मूल पाठ',translations:'अनुवाद (अधिकतम 2)',order:'पढ़ने का क्रम',seq:'क्रम से (जहाँ छोड़ा था वहीं से)',shuffle:'यादृच्छिक (संदर्भ फिर भी उपलब्ध)',taamim:'स्वर-चिह्न दिखाएँ',free:'पढ़ना निःशुल्क है। शास्त्र पर कोई पेवॉल नहीं।',noCm:'इस श्लोक पर अभी कोई प्रकाशित भाष्य नहीं जुड़ा है।',cmTitle:'भाष्य और टिप्पणियाँ',ctxTitle:'श्लोक का स्थान',savedTitle:'सहेजे गए श्लोक',none:'अभी कुछ सहेजा नहीं गया।',reportTitle:'इस श्लोक में समस्या बताएँ',reason:'क्या गलत है?',rsn1:'अनुवाद अशुद्ध है',rsn2:'वर्तनी या पाठ छूटा है',rsn3:'गलत श्रेय या लाइसेंस',rsn4:'अन्य',details:'विवरण (वैकल्पिक)',send:'समीक्षा के लिए भेजें',sent:'धन्यवाद। समीक्षक को भेजा गया।',streak:'दिन लगातार',of:'में से',license:'लाइसेंस',pending:'लाइसेंस लंबित',today:'आज',kbd:'↑ ↓ चलें · S सहेजें · E व्याख्या · N रात/कागज़',unsave:'हटाएँ',goto:'जाएँ',mode:'रूप',night:'रात',paper:'कागज़'},
+  vi:{save:'Lưu',saved:'Đã lưu',explain:'Giải thích',context:'Ngữ cảnh',copy:'Sao chép',copied:'Đã sao chép kèm nguồn',report:'Báo lỗi',settings:'Cài đặt',uiLang:'Ngôn ngữ ứng dụng',textSize:'Cỡ chữ',original:'Văn bản gốc',translations:'Bản dịch (tối đa 2)',order:'Thứ tự đọc',seq:'Theo thứ tự (đọc tiếp)',shuffle:'Ngẫu nhiên (vẫn xem được ngữ cảnh)',taamim:'Hiện dấu ngâm xướng',free:'Đọc miễn phí. Không có tường phí trên kinh điển.',noCm:'Chưa có chú giải đã xuất bản cho câu này.',cmTitle:'Chú giải và ghi chú',ctxTitle:'Vị trí câu kệ',savedTitle:'Câu đã lưu',none:'Chưa lưu gì.',reportTitle:'Báo lỗi cho câu này',reason:'Có gì sai?',rsn1:'Bản dịch không chính xác',rsn2:'Lỗi chính tả hoặc thiếu chữ',rsn3:'Sai nguồn hoặc giấy phép',rsn4:'Khác',details:'Chi tiết (tuỳ chọn)',send:'Gửi cho người duyệt',sent:'Cảm ơn. Đã xếp hàng chờ duyệt.',streak:'ngày liên tiếp',of:'trên',license:'Giấy phép',pending:'chờ giấy phép',today:'Hôm nay',kbd:'↑ ↓ di chuyển · S lưu · E giải thích · N đêm/giấy',unsave:'Bỏ',goto:'Đến',mode:'Giao diện',night:'Đêm',paper:'Giấy'},
+};
+const UI_NAMES = {en:'English',he:'עברית',de:'Deutsch',fr:'Français',es:'Español',hi:'हिन्दी',vi:'Tiếng Việt'};
+const RTL_UI = new Set(['he']);
+const RTL_TEXT = new Set(['he','yi','arc']);
+const DV_TEXT = new Set(['sa','hi']);
+
+/* Which key is the "original" per tradition, and the default translations by UI language. */
+const TRAD = {
+  torah:  {file:'data/torah.json',  original:'he', defaults:{en:['en'],he:['arc'],de:['de'],fr:['fr'],es:['es'],hi:['en'],vi:['en']}},
+  dhamma: {file:'data/dhamma.json', original:'pli',defaults:{en:['en'],he:['en'],de:['de'],fr:['en'],es:['en'],hi:['en'],vi:['vi']}},
+  gita:   {file:'data/gita.json',   original:'sa', defaults:{en:['iast','en_sivananda'],he:['iast','en_sivananda'],de:['iast','en_sivananda'],fr:['iast','en_sivananda'],es:['iast','en_sivananda'],hi:['hi_ramsukhdas'],vi:['iast','en_sivananda']}},
+};
+
+/* ---------- state ---------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('sf:'+k); return v==null? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('sf:'+k, JSON.stringify(v)); } catch(e){} }
+};
+let state = Object.assign({
+  ui: (navigator.language||'en').slice(0,2) in UI ? (navigator.language||'en').slice(0,2) : 'en',
+  size: 1, taamim: true, order: 'seq', mode: 'night',
+  pos: {torah:0, dhamma:0, gita:0}, trans: {}, saved: {torah:[], dhamma:[], gita:[]}, reports: [],
+  streak: {days:0, last:null}, shuffleSeed: Date.now()
+}, store.get('state', {}));
+function save(){ store.set('state', state); window.claude?.hot?.snapshot?.(()=>state); }
+const data = {};
+let trad = 'torah', order = [];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const t = k => (UI[state.ui] && UI[state.ui][k]) || UI.en[k] || k;
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stripTaamim = s => s.replace(/[\u0591-\u05AE\u05BD]/g,''); // cantillation + meteg; keeps vowel points
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1800); }
+function licShort(v){ const ty=(v.license&&v.license.type)||''; const m=ty.match(/CC[- ]?(BY[-A-Z]*|0)/i); if(m) return m[0].toUpperCase().replace(' ','-'); if(/public|^pd/i.test(ty)) return 'Public domain'; if(/©/.test(ty)) return '©'; return ty||'—'; }
+function licBadge(v, short){ const c = v.clearance || 'clear'; if(short) return `<span class="lic">${esc(licShort(v))}</span>`; const txt = (v.license && v.license.type) || '—'; return `<span class="lic ${c}" title="${esc(c)}">${esc(txt)}${c!=='clear'?' · '+esc(t('pending')):''}</span>`; }
+function touchStreak(){ const today=new Date().toISOString().slice(0,10); const s=state.streak; if(s.last===today) return; const y=new Date(Date.now()-864e5).toISOString().slice(0,10); s.days = (s.last===y)? s.days+1 : 1; s.last=today; save(); }
+/* Hebrew numerals for chapter:verse (gematria, with the ט״ו / ט״ז convention), Devanagari digits for the Gītā. */
+function hebNum(n){ const ones=['','א','ב','ג','ד','ה','ו','ז','ח','ט'], tens=['','י','כ','ל','מ','נ','ס','ע','פ','צ'], hund=['','ק','ר','ש','ת']; let s=''; let h=Math.floor(n/100); n%=100; while(h>4){ s+='ת'; h-=4; } s+=hund[h]; if(n===15) return s+'טו'; if(n===16) return s+'טז'; return s+tens[Math.floor(n/10)]+ones[n%10]; }
+const devDigits = n => String(n).replace(/\d/g, d=>'०१२३४५६७८९'[d]);
+function ornament(v){ if(trad==='torah') return {cls:'he', text:`${hebNum(v.chapter)}:${hebNum(v.verse)}`}; if(trad==='gita') return {cls:'dv', text:`${devDigits(v.chapter)}.${devDigits(v.verse)}`}; return {cls:'', text:String(v.n)}; }
+
+function currentTrans(){ const T=TRAD[trad]; const d=data[trad]; let list = state.trans[trad] || T.defaults[state.ui] || T.defaults.en; list = list.filter(k=>d.versions[k]); if(!list.length) list=(T.defaults.en).filter(k=>d.versions[k]); return list.slice(0,2); }
+function seeded(n, seed){ const a=[...Array(n).keys()]; let s=seed>>>0; for(let i=n-1;i>0;i--){ s=(s*1664525+1013904223)>>>0; const j=s%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function buildOrder(){ const n=data[trad].verses.length; order = state.order==='shuffle' ? seeded(n, state.shuffleSeed) : [...Array(n).keys()]; }
+
+/* ---------- painted background ---------- */
+const bg = { canvas:$('bg'), grain:null, last:'' };
+function makeGrain(){ const c=document.createElement('canvas'); c.width=c.height=160; const x=c.getContext('2d'); const img=x.createImageData(160,160); for(let i=0;i<img.data.length;i+=4){ const v=128+Math.round((Math.random()-.5)*70); img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255; } x.putImageData(img,0,0); return c; }
+function paintBg(progress){
+  const c=bg.canvas; const dpr=Math.min(window.devicePixelRatio||1,2); const dev=$('device'); const W=dev.clientWidth||innerWidth, H=dev.clientHeight||innerHeight;
+  if(c.width!==W*dpr||c.height!==H*dpr){ c.width=W*dpr; c.height=H*dpr; }
+  const key=`${trad}|${state.mode}|${Math.round(progress*40)}|${W}x${H}`; if(key===bg.last) return; bg.last=key;
+  const x=c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0);
+  const cs=getComputedStyle(document.documentElement); const c1=cs.getPropertyValue('--bg1').trim(), c2=cs.getPropertyValue('--bg2').trim(), c3=cs.getPropertyValue('--bg3').trim(), ac=cs.getPropertyValue('--accent').trim();
+  // base: the light source drifts from the top-left to the right as you move through the book
+  const lx = W*(0.2+0.6*progress), ly = H*(0.18+0.12*Math.sin(progress*Math.PI));
+  x.fillStyle=c3; x.fillRect(0,0,W,H);
+  let g=x.createRadialGradient(lx,ly,0,lx,ly,Math.max(W,H)*0.95); g.addColorStop(0,c2); g.addColorStop(0.55,c1); g.addColorStop(1,c3); x.fillStyle=g; x.fillRect(0,0,W,H);
+  // a second, dimmer glow low on the opposite side
+  g=x.createRadialGradient(W-lx,H*0.9,0,W-lx,H*0.9,Math.max(W,H)*0.6); g.addColorStop(0,c1); g.addColorStop(1,'rgba(0,0,0,0)'); x.globalAlpha=.7; x.fillStyle=g; x.fillRect(0,0,W,H); x.globalAlpha=1;
+  // a faint accent halo behind where the verse sits
+  g=x.createRadialGradient(W*0.5,H*0.52,0,W*0.5,H*0.52,Math.min(W,H)*0.55); g.addColorStop(0,ac); g.addColorStop(1,'rgba(0,0,0,0)'); x.globalAlpha= state.mode==='paper'? .10 : .13; x.fillStyle=g; x.fillRect(0,0,W,H); x.globalAlpha=1;
+  // grain
+  if(!bg.grain) bg.grain=makeGrain(); x.globalAlpha= state.mode==='paper'? .07 : .09; x.globalCompositeOperation='overlay'; const p=x.createPattern(bg.grain,'repeat'); x.fillStyle=p; x.fillRect(0,0,W,H); x.globalCompositeOperation='source-over'; x.globalAlpha=1;
+}
+const repaint=()=>{ bg.last=''; if(order.length) paintBg((state.pos[trad]||0)/Math.max(1,order.length-1)); };
+window.addEventListener('resize', repaint); if(window.ResizeObserver) new ResizeObserver(repaint).observe($('device'));
+
+/* ---------- rendering ---------- */
+function refLabel(v){ if(trad==='torah') return (state.ui==='he'? v.ref_he : v.ref) + ' · ' + (state.ui==='he'? v.parashah.he : v.parashah.en); if(trad==='dhamma') return v.ref + ' · ' + (v.chapter.en||'') + (v.chapter.pli? ' · '+v.chapter.pli:''); return v.ref + ' · ' + (DV_TEXT.has(state.ui)? v.chapter_name.sa : v.chapter_name.iast); }
+function linesHTML(key, v, cls, label){ const d=data[trad]; const ver=d.versions[key]; let lines=(v.lines[key]||[]); if(!lines.length) return ''; if(key==='he' && !state.taamim) lines=lines.map(stripTaamim); const rtl=RTL_TEXT.has(key)||ver.rtl; const lang=ver.lang||key; const extra = DV_TEXT.has(key)||lang.startsWith('sa')||lang==='hi' ? ' dv':''; const translit = key==='iast'; return `<div class="${cls}${translit?' translit':''} ${esc(key)}${extra}" lang="${esc(lang)}" ${rtl?'dir="rtl"':''}><div class="lines">${lines.map(l=>`<p>${esc(l)}</p>`).join('')}</div>${label&&!translit?`<small>${esc(ver.label)} ${licBadge(ver,true)}</small>`:''}</div>`; }
+function renderFeed(){
+  const d=data[trad]; const feed=$('feed'); const trans=currentTrans(); const total=d.verses.length;
+  document.documentElement.setAttribute('data-tradition', trad);
+  document.documentElement.setAttribute('data-mode', state.mode);
+  const frag=document.createDocumentFragment();
+  order.forEach((vi, i)=>{ const el=document.createElement('section'); el.className='card'; el.dataset.idx=i; el.dataset.vi=vi; frag.appendChild(el); });
+  feed.innerHTML=''; feed.appendChild(frag);
+  const cards=[...feed.children];
+  const fill = el => { if(el.dataset.done) return; const v=d.verses[+el.dataset.vi]; const i=+el.dataset.idx; const o=ornament(v);
+    el.innerHTML = `<div class="orn ${o.cls}" aria-hidden="true">${esc(o.text)}</div>
+      <div class="meta"><span class="chip"><i class="dot"></i>${esc(refLabel(v))}</span></div>
+      <div class="body">${linesHTML(TRAD[trad].original, v, 'primary', false)}${trans.map(k=>linesHTML(k, v, 'trans', true)).join('')}</div>
+      <div class="foot"><span>${i+1} ${esc(t('of'))} ${total}</span><div class="progress"><i style="width:${((i+1)/total*100).toFixed(2)}%"></i></div><span class="kbd">${esc(t('kbd'))}</span></div>`;
+    el.dataset.done='1'; };
+  const io = new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting) fill(e.target); }); }, {root:feed, threshold:0.01});
+  cards.forEach(c=>io.observe(c));
+  const setActive = i => { if(i===renderFeed.active) return; renderFeed.active=i; state.pos[trad]=i; save(); cards.forEach(c=>c.classList.remove('active')); cards[i].classList.add('active'); updateRail(); paintBg(i/Math.max(1,total-1)); };
+  renderFeed.active=-1; let raf=0; feed.onscroll = () => { if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; const y=feed.scrollTop+feed.clientHeight*0.35; let lo=0,hi=cards.length-1; while(lo<hi){ const mid=(lo+hi+1)>>1; if(cards[mid].offsetTop<=y) lo=mid; else hi=mid-1; } setActive(lo); }); };
+  const start=Math.min(state.pos[trad]||0, total-1); fill(cards[start]); cards[start].scrollIntoView({block:'start'}); setActive(start);
+  bg.last=''; paintBg(start/Math.max(1,total-1)); updateRail(); updateTop();
+}
+function current(){ const i=state.pos[trad]||0; return data[trad].verses[order[i]]; }
+function updateRail(){ const v=current(); if(!v) return; const saved=state.saved[trad].includes(v.n); $('r-save').classList.toggle('on',saved); $('r-save').querySelector('.lbl').textContent = saved? t('saved'):t('save'); const has=(v.commentary&&v.commentary.length)||(v.notes&&v.notes.length); $('r-explain').classList.toggle('avail',!!has); const n=state.reports.filter(r=>r.trad===trad&&r.n===v.n).length; let b=$('r-report').querySelector('.badge'); if(n){ if(!b){ b=document.createElement('span'); b.className='badge'; $('r-report').appendChild(b);} b.textContent=n; } else if(b) b.remove(); }
+function updateTop(){ const d=data[trad]; $('topinfo').textContent = `${d.work} · ${state.streak.days} ${t('streak')}`; document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected', b.dataset.t===trad)); document.querySelectorAll('[data-i]').forEach(el=>{ if(el.dataset.i!=='save') el.textContent=t(el.dataset.i); }); document.documentElement.lang=state.ui; document.documentElement.dir = RTL_UI.has(state.ui)?'rtl':'ltr'; document.documentElement.style.setProperty('--size', state.size+'rem'); $('roomhint').textContent=t('kbd'); }
+function go(delta){ const feed=$('feed'); const i=Math.max(0, Math.min(order.length-1, (state.pos[trad]||0)+delta)); feed.children[i].scrollIntoView({behavior:'smooth',block:'start'}); }
+function setMode(m){ state.mode=m; save(); document.documentElement.setAttribute('data-mode', m); bg.last=''; paintBg((state.pos[trad]||0)/Math.max(1,order.length-1)); }
+
+/* ---------- sheets ---------- */
+function openSheet(title, html){ $('sheet-title').textContent=title; $('sheet-body').innerHTML=html; $('sheet').classList.add('open'); $('scrim').classList.add('open'); }
+function closeSheet(){ $('sheet').classList.remove('open'); $('scrim').classList.remove('open'); $('r-explain').classList.remove('on'); }
+$('scrim').onclick=closeSheet; $('sheet-close').onclick=closeSheet;
+
+function sheetExplain(){ const v=current(); const d=data[trad]; let html=''; $('r-explain').classList.add('on');
+  const cms = (v.commentary||[]); const notes=(v.notes||[]);
+  if(!cms.length && !notes.length) html=`<p class="empty">${esc(t('noCm'))}</p>`;
+  if(notes.length){ const ns=d.notes_source; html += `<div class="cm en"><div class="who">${esc(ns.label)} <span class="lic clear">${esc(ns.license.type)}</span></div>${notes.map(n=>`<div class="txt">${n}</div>`).join('')}</div>`; }
+  const langs=[...new Set(cms.map(c=>c.lang))].sort((a,b)=> (a===state.ui?-1:b===state.ui?1:0));
+  langs.forEach(l=>{ cms.filter(c=>c.lang===l).forEach(c=>{ const rtl=RTL_TEXT.has(l); html += `<div class="cm ${esc(l)}" lang="${esc(l)}" ${rtl?'dir="rtl"':''}><div class="who">${esc(c.who)} <span class="lic ${esc(c.clearance||'clear')}">${esc(c.clearance==='clear'?'Public domain':t('pending'))}</span></div><div class="txt">${c.text.split(/\n\n+/).map(pp=>`<p>${esc(pp)}</p>`).join('')}</div></div>`; }); });
+  if(trad==='gita' && v.word_meanings){ html += `<div class="cm en"><div class="who">Word by word <span class="lic review">${esc(t('pending'))}</span></div><div class="txt" style="font-family:var(--font-ui);font-size:.9rem">${esc(v.word_meanings)}</div></div>`; }
+  html += `<p class="help">${trad==='torah'?'Commentary shown is Rashi, in the published public-domain editions named above. Nothing here is machine-generated.':trad==='dhamma'?'Notes are Bhikkhu Sujato’s own translator’s notes, released CC0. Nothing here is machine-generated.':'Classical Sanskrit commentaries are public domain. Modern translations are shown for evaluation only until licences are confirmed. Nothing here is machine-generated.'}</p>`;
+  openSheet(t('cmTitle'), html); }
+function sheetContext(){ const v=current(); const d=data[trad]; const i=d.verses.indexOf(v); const k=currentTrans()[0]||TRAD[trad].original; const ver=d.versions[k]; const rtl=RTL_TEXT.has(k)||ver.rtl; let html='<div class="ctx">';
+  for(let j=Math.max(0,i-3); j<=Math.min(d.verses.length-1,i+3); j++){ const w=d.verses[j]; const lines=(w.lines[k]&&w.lines[k].length? w.lines[k] : w.lines[TRAD[trad].original]); html += `<div class="v ${j===i?'cur':''}" ${rtl?'dir="rtl"':''} lang="${esc(ver.lang)}"><b>${esc(w.ref)}</b>${lines.map(esc).join(' ')}</div>`; }
+  html += `</div><p class="help">${esc(ver.label)} ${licBadge(ver)}</p>`; openSheet(t('ctxTitle'), html); }
+function sheetSaved(){ const d=data[trad]; const list=state.saved[trad]; let html = list.length? '' : `<p class="empty">${esc(t('none'))}</p>`; const k=currentTrans()[0]||TRAD[trad].original;
+  list.forEach(n=>{ const v=d.verses.find(x=>x.n===n); if(!v) return; const lines=(v.lines[k]&&v.lines[k].length? v.lines[k] : v.lines[TRAD[trad].original]); html += `<div class="saved-item"><div class="t"><b>${esc(v.ref)}</b>${lines.map(esc).join(' ')}</div><button class="btn ghost" data-go="${n}">${esc(t('goto'))}</button><button class="btn ghost" data-un="${n}">${esc(t('unsave'))}</button></div>`; });
+  openSheet(t('savedTitle'), html);
+  $('sheet-body').onclick = e => { const g=e.target.closest('[data-go]'); const u=e.target.closest('[data-un]'); if(g){ const n=+g.dataset.go; const idx=order.indexOf(d.verses.findIndex(x=>x.n===n)); closeSheet(); $('feed').children[idx].scrollIntoView({block:'start'}); } if(u){ state.saved[trad]=state.saved[trad].filter(x=>x!==+u.dataset.un); save(); sheetSaved(); updateRail(); } }; }
+function sheetReport(){ const v=current(); const html = `<p class="help">${esc(refLabel(v))}</p>
+  <div class="row"><label for="rsn">${esc(t('reason'))}</label><select id="rsn"><option value="inaccurate">${esc(t('rsn1'))}</option><option value="typo">${esc(t('rsn2'))}</option><option value="attribution">${esc(t('rsn3'))}</option><option value="other">${esc(t('rsn4'))}</option></select></div>
+  <label for="dtl" style="font-weight:600;font-size:.9rem">${esc(t('details'))}</label><textarea id="dtl"></textarea>
+  <button class="btn" id="send-report">${esc(t('send'))}</button>
+  <p class="help">In the shipped app this posts to the review queue with the verse id, version id and your text, and a human reviewer answers in-app. Reports are never auto-applied.</p>`;
+  openSheet(t('reportTitle'), html);
+  $('send-report').onclick = () => { state.reports.push({trad, n:v.n, ref:v.ref, versions:currentTrans(), reason:$('rsn').value, details:$('dtl').value, at:new Date().toISOString()}); save(); closeSheet(); toast(t('sent')); updateRail(); }; }
+function sheetSettings(){ const d=data[trad]; const cur=currentTrans(); const O=TRAD[trad].original;
+  const vers=Object.entries(d.versions).filter(([k])=>k!==O);
+  const html = `
+  <div class="row"><label>${esc(t('mode'))}</label><div class="seg" id="mode"><button data-m="night" aria-pressed="${state.mode==='night'}">${esc(t('night'))}</button><button data-m="paper" aria-pressed="${state.mode==='paper'}">${esc(t('paper'))}</button></div></div>
+  <div class="row"><label for="ui">${esc(t('uiLang'))}</label><select id="ui">${Object.entries(UI_NAMES).map(([k,n])=>`<option value="${k}" ${k===state.ui?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="row"><label for="sz">${esc(t('textSize'))}</label><input type="range" id="sz" min="0.85" max="1.4" step="0.05" value="${state.size}"></div>
+  <div class="row"><label for="ord">${esc(t('order'))}</label><select id="ord"><option value="seq" ${state.order==='seq'?'selected':''}>${esc(t('seq'))}</option><option value="shuffle" ${state.order==='shuffle'?'selected':''}>${esc(t('shuffle'))}</option></select></div>
+  ${trad==='torah'?`<label class="opt"><input type="checkbox" id="taamim" ${state.taamim?'checked':''}><div class="l">${esc(t('taamim'))}</div></label>`:''}
+  <div><span class="lbl-h">${esc(t('original'))}</span><div class="opt"><span></span><div class="l">${esc(d.versions[O].label)}<small>${esc(d.versions[O].translator||'')}</small>${licBadge(d.versions[O])}</div></div></div>
+  <div><span class="lbl-h">${esc(t('translations'))}</span>
+  <div class="opts">${vers.map(([k,v])=>`<label class="opt"><input type="checkbox" name="tr" value="${k}" ${cur.includes(k)?'checked':''}><div class="l">${esc(v.label)}<small>${esc(v.translator||'')}</small>${licBadge(v)}</div></label>`).join('')}</div></div>
+  <p class="help">${esc(t('free'))} Source: <a href="${esc(d.source.url)}">${esc(d.source.name)}</a>. Licence badges are read from the source metadata; amber and red badges mean a version is not yet cleared for a commercial release.</p>`;
+  openSheet(t('settings'), html);
+  const b=$('sheet-body');
+  b.querySelector('#mode').onclick = e => { const m=e.target.closest('[data-m]'); if(!m) return; setMode(m.dataset.m); b.querySelectorAll('#mode button').forEach(x=>x.setAttribute('aria-pressed', x.dataset.m===state.mode)); };
+  b.querySelector('#ui').onchange = e => { state.ui=e.target.value; save(); closeSheet(); renderFeed(); };
+  b.querySelector('#sz').oninput = e => { state.size=+e.target.value; save(); updateTop(); };
+  b.querySelector('#ord').onchange = e => { state.order=e.target.value; state.pos[trad]=0; save(); buildOrder(); closeSheet(); renderFeed(); };
+  const ta=b.querySelector('#taamim'); if(ta) ta.onchange = e => { state.taamim=e.target.checked; save(); closeSheet(); renderFeed(); };
+  b.querySelectorAll('input[name=tr]').forEach(cb=>cb.onchange=()=>{ let sel=[...b.querySelectorAll('input[name=tr]:checked')].map(x=>x.value); if(sel.length>2){ cb.checked=false; sel=sel.filter(x=>x!==cb.value); toast('2 max'); } state.trans[trad]=sel; save(); });
+  $('sheet-close').onclick = () => { closeSheet(); renderFeed(); $('sheet-close').onclick=closeSheet; }; $('scrim').onclick=$('sheet-close').onclick; }
+
+/* ---------- actions ---------- */
+$('r-save').onclick = () => { const v=current(); const s=state.saved[trad]; const i=s.indexOf(v.n); if(i>=0) s.splice(i,1); else s.push(v.n); save(); updateRail(); const b=$('r-save'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); toast(i>=0? t('unsave') : t('saved')); };
+$('r-explain').onclick = sheetExplain; $('r-context').onclick = sheetContext; $('r-report').onclick = sheetReport;
+$('r-share').onclick = async () => { const v=current(); const d=data[trad]; const ks=[TRAD[trad].original, ...currentTrans()]; const text = ks.map(k=>{ const ver=d.versions[k]; const ls=(v.lines[k]||[]); return ls.length? ls.join('\n') + (k!==TRAD[trad].original? `\n— ${ver.label}${ver.license&&ver.license.type?` (${ver.license.type})`:''}`:'') : ''; }).filter(Boolean).join('\n\n') + `\n\n${v.ref} · ${d.source.name}`; try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch(e){ openSheet(t('copy'), `<textarea style="min-height:200px">${esc(text)}</textarea>`); } };
+$('btn-saved').onclick = sheetSaved; $('btn-settings').onclick = sheetSettings;
+$('tabs').onclick = e => { const b=e.target.closest('button[data-t]'); if(b) location.hash = '#'+b.dataset.t; };
+document.addEventListener('keydown', e => { if($('sheet').classList.contains('open')){ if(e.key==='Escape') closeSheet(); return; } if(e.key==='ArrowDown'||e.key==='j'){ e.preventDefault(); go(1);} if(e.key==='ArrowUp'||e.key==='k'){ e.preventDefault(); go(-1);} if(e.key==='s'||e.key==='S') $('r-save').click(); if(e.key==='e'||e.key==='E') sheetExplain(); if(e.key==='c'||e.key==='C') sheetContext(); if(e.key==='n'||e.key==='N') setMode(state.mode==='night'?'paper':'night'); });
+
+/* ---------- boot ---------- */
+async function load(tr){ if(data[tr]) return data[tr]; $('loading').style.display='grid'; const r=await fetch(TRAD[tr].file); data[tr]=await r.json(); return data[tr]; }
+async function route(){ const h=(location.hash||'#torah').slice(1); trad = TRAD[h]? h : 'torah'; if(!TRAD[h]) history.replaceState(null,'','#torah'); document.documentElement.setAttribute('data-tradition', trad); document.documentElement.setAttribute('data-mode', state.mode); $('feed').innerHTML='<div class="loading" id="loading"><div class="skel"><i style="width:70%"></i><i style="width:88%"></i><i style="width:52%"></i><i class="sm" style="width:40%"></i></div></div>'; bg.last=''; paintBg(0); await load(trad); buildOrder(); renderFeed(); }
+window.addEventListener('hashchange', route);
+function start(saved){ if(saved && saved.pos) state=Object.assign(state, saved); touchStreak(); route(); }
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? null);
+</script>
+</body>
+</html>
